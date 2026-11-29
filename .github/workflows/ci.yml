@@ -41,6 +41,8 @@ jobs:
     needs: check
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    # Secrets live in this environment; restrict it to the main branch in the repo settings.
+    environment: production
     concurrency:
       group: deploy-production
       cancel-in-progress: false

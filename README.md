@@ -137,38 +137,6 @@ Test fixtures in `test/fixtures/` are **fictional** and only used by tests and `
 
 Pushes to `main` run the checks and then `wrangler deploy` (`.github/workflows/ci.yml`). Pull requests run validation, lint, tests, e2e and build without any Cloudflare secrets.
 
-### One-time manual setup in Cloudflare
-
-1. **DNS** (zone `2shell.fyi` → DNS → Records): add two **proxied** (orange cloud) records. They only need to exist so traffic reaches Cloudflare; the Worker routes answer every request.
-
-   | Type | Name | Content | Proxy |
-   |---|---|---|---|
-   | AAAA | `@` | `100::` | Proxied |
-   | AAAA | `*` | `100::` | Proxied |
-
-2. **Always Use HTTPS**: SSL/TLS → Edge Certificates → turn on *Always Use HTTPS*. Keep SSL mode as is; there is no origin.
-   The free Universal SSL certificate covers `2shell.fyi` and `*.2shell.fyi`, i.e. one subdomain level only. That is why the Worker answers 404 for `a.b.2shell.fyi`.
-
-3. **API token**: My Profile → API Tokens → Create Token → *Create Custom Token* with only:
-   - Account → **Workers Scripts** → Edit
-   - Zone → **Workers Routes** → Edit, restricted to *Specific zone* `2shell.fyi`
-
-   If `wrangler deploy` reports a missing permission (Cloudflare adjusts what Wrangler needs from time to time), compare with the *Edit Cloudflare Workers* template and add only the missing permission.
-
-4. **GitHub secrets**: repo → Settings → Secrets and variables → Actions → New repository secret:
-   - `CLOUDFLARE_API_TOKEN`: the token from step 3
-   - `CLOUDFLARE_ACCOUNT_ID`: shown on the Workers & Pages overview in the Cloudflare dashboard
-
-The Worker is deployed with zone routes `2shell.fyi/*` and `*.2shell.fyi/*` (see `wrangler.jsonc`). It does not use Custom Domains, because those cannot be wildcards. `workers_dev` and preview URLs are off.
-
-### Free plan limits
-
-Checked against the [Workers limits](https://developers.cloudflare.com/workers/platform/limits/) and [static assets billing](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/) docs (November 2026):
-
-- **100,000 Worker requests per day.** Every page view invokes the Worker (that's how hostname routing works); `/assets/*` are served without it and are free. Above the limit, Worker routes answer 429 until the daily reset.
-- **10 ms CPU per request**: the Worker only does a string lookup and one asset fetch.
-- **20,000 asset files per version, 25 MiB per file**: the build fails if either limit is exceeded. Each vulnerability creates one file per affected software.
-
 ## Configuration
 
 `site.config.ts` holds the domain, site name and repository URL (used for the "contribute" links). Update `repoUrl` if the repository lives somewhere else.
