@@ -12,8 +12,8 @@
     "lint": "eslint . && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "tsx test/e2e/run.ts",
-    "dev": "npm run build && wrangler dev --infer-origin-from-routes=false",
-    "dev:fixtures": "npm run build:fixtures && wrangler dev --infer-origin-from-routes=false",
+    "dev": "tsx src/build/cli.ts --dev && wrangler dev --infer-origin-from-routes=false",
+    "dev:fixtures": "tsx src/build/cli.ts --dev --data test/fixtures/data && wrangler dev --infer-origin-from-routes=false",
     "deploy": "npm run build && wrangler deploy"
   },
   "devDependencies": {

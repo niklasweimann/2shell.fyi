@@ -174,6 +174,16 @@ describe("handle (worker against the built fixtures)", () => {
     expect((await get("https://democms.2shell.fyi/skill")).status).toBe(404);
   });
 
+  it("routes *.localhost for the local preview and never caches there", async () => {
+    const local = { ...routes, baseDomain: "localhost" };
+    const res = await handle(new Request("http://examplehttpd.localhost:8787/"), assets, local);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Cache-Control")).toBe("no-store");
+    const alias = await handle(new Request("http://exhttpd.localhost:8787/x"), assets, local);
+    expect(alias.headers.get("Location")).toBe("http://examplehttpd.localhost:8787/x");
+    expect((await get("https://2shell.fyi/")).headers.get("Cache-Control")).toBe("public, max-age=300");
+  });
+
   it("rejects non-GET methods", async () => {
     const res = await get("https://2shell.fyi/", { method: "POST" });
     expect(res.status).toBe(405);

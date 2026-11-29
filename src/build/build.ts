@@ -20,6 +20,8 @@ export interface BuildOptions {
   /** Where the route table for the worker is written. */
   routesFile: string;
   site?: Pick<SiteContext, "baseDomain" | "name" | "tagline" | "repoUrl">;
+  /** Local preview: serve on http://localhost:<port> and http://<slug>.localhost:<port>. */
+  dev?: { port: string };
 }
 
 export interface BuildResult {
@@ -40,7 +42,8 @@ function walk(dir: string): string[] {
 
 export function buildSite(opts: BuildOptions): BuildResult {
   const data = loadDataset(opts.dataDir);
-  const site = opts.site ?? SITE;
+  const base = opts.site ?? SITE;
+  const site = opts.dev ? { ...base, baseDomain: "localhost" } : base;
 
   rmSync(opts.outDir, { recursive: true, force: true });
   mkdirSync(opts.outDir, { recursive: true });
@@ -56,10 +59,21 @@ export function buildSite(opts: BuildOptions): BuildResult {
   // _headers only applies to responses served without the worker (here: /assets/*).
   write(
     join(opts.outDir, "_headers"),
-    `/assets/*\n  X-Content-Type-Options: nosniff\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  Cross-Origin-Resource-Policy: same-site\n\n/assets/style.*\n  Cache-Control: public, max-age=31536000, immutable\n\n/assets/copy.*\n  Cache-Control: public, max-age=31536000, immutable\n`,
+    `/assets/*\n  X-Content-Type-Options: nosniff\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  Cross-Origin-Resource-Policy: same-site\n` +
+      // The local preview rebuilds while the server runs: never let the browser cache a half-written asset.
+      (opts.dev
+        ? `  Cache-Control: no-store\n`
+        : `\n/assets/style.*\n  Cache-Control: public, max-age=31536000, immutable\n\n/assets/copy.*\n  Cache-Control: public, max-age=31536000, immutable\n`),
   );
 
-  const ctx: SiteContext = { ...site, cssPath: `/assets/${cssName}`, jsPath: `/assets/${jsName}`, software: data.software };
+  const ctx: SiteContext = {
+    ...site,
+    scheme: opts.dev ? "http" : "https",
+    port: opts.dev?.port,
+    cssPath: `/assets/${cssName}`,
+    jsPath: `/assets/${jsName}`,
+    software: data.software,
+  };
 
   write(join(opts.outDir, "_apex/index.html"), renderApexIndex(ctx, data.vulns));
   write(join(opts.outDir, "_apex/404.html"), renderNotFound(ctx));

@@ -8,6 +8,10 @@ export interface SiteContext {
   name: string;
   tagline: string;
   repoUrl: string;
+  /** "https" in production, "http" for the local preview build. */
+  scheme: "https" | "http";
+  /** Port for the local preview build; unset in production. */
+  port?: string;
   /** Path of the fingerprinted stylesheet, e.g. /assets/style.abc123.css */
   cssPath: string;
   /** Path of the fingerprinted copy-button script (only loaded on the main page). */
@@ -15,8 +19,9 @@ export interface SiteContext {
   software: Map<string, Software>;
 }
 
-export const apexUrl = (ctx: SiteContext, path = "/") => `https://${ctx.baseDomain}${path}`;
-export const hostUrl = (ctx: SiteContext, slug: string, path = "/") => `https://${slug}.${ctx.baseDomain}${path}`;
+const origin = (ctx: SiteContext, host: string) => `${ctx.scheme}://${host}${ctx.port ? `:${ctx.port}` : ""}`;
+export const apexUrl = (ctx: SiteContext, path = "/") => `${origin(ctx, ctx.baseDomain)}${path}`;
+export const hostUrl = (ctx: SiteContext, slug: string, path = "/") => `${origin(ctx, `${slug}.${ctx.baseDomain}`)}${path}`;
 
 const maxDate = (dates: string[]) => dates.reduce<string | undefined>((m, d) => (!m || d > m ? d : m), undefined);
 
@@ -46,7 +51,7 @@ function layout(
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark light">
 <title>${opts.title}</title>
 <meta name="description" content="${opts.description}">
 ${opts.canonical ? html`<link rel="canonical" href="${opts.canonical}">` : ""}
@@ -56,18 +61,22 @@ ${opts.noindex ? html`<meta name="robots" content="noindex">` : ""}
 ${opts.script ? html`<script src="${ctx.jsPath}" defer></script>` : ""}
 </head>
 <body>
-<header class="site-header"><div class="wrap">
-<a class="brand" href="${apexUrl(ctx)}">${ctx.name}</a>
-<span class="tagline">${ctx.tagline}</span>
+<header class="top"><div class="wrap top-in">
+<a class="brand" href="${apexUrl(ctx)}" aria-label="${ctx.name}"><span class="brand-star">*</span>2shell<span class="brand-tld">.fyi</span></a>
+<nav class="top-nav" aria-label="Site">
+<a href="${apexUrl(ctx, "/#software")}">software</a>
+<a href="${apexUrl(ctx, SKILL_PATH)}">/skill</a>
+<a href="${ctx.repoUrl}">github</a>
+</nav>
 </div></header>
 <main class="wrap">
 ${opts.main}
 </main>
-<footer class="site-footer"><div class="wrap">
-<p>Information is provided without warranty. Always check the vendor advisory linked on each entry.${
+<footer class="foot"><div class="wrap foot-in">
+<p>No warranty. Always check the vendor advisory linked on each entry.${
     opts.updated ? html` Data as of <time datetime="${opts.updated}">${formatDate(opts.updated)}</time>.` : ""
   }</p>
-<p><a href="${ctx.repoUrl}">Source and contributions on GitHub</a> · No tracking, no cookies.</p>
+<p><a href="${ctx.repoUrl}">Source and contributions on GitHub</a> <span class="sep">/</span> No tracking, no cookies, no third-party anything.</p>
 </div></footer>
 </body>
 </html>
@@ -79,75 +88,103 @@ function displayName(v: Vuln): string {
   return v.nickname ? `${v.nickname}: ${v.title}` : v.title;
 }
 
-function severityBadge(v: Vuln): SafeHtml | "" {
-  if (!v.severity && !v.cvss) return "";
-  const label = v.severity ? v.severity[0]!.toUpperCase() + v.severity.slice(1) : "CVSS";
-  return html`<span class="badge sev-${v.severity ?? "unknown"}">${label}${v.cvss ? ` ${v.cvss.score.toFixed(1)}` : ""}</span>`;
+const sevClass = (v: Vuln) => `sev-${v.severity ?? "unknown"}`;
+
+/** Severity, exploitation and CVE tags. */
+function tags(v: Vuln, { cves = true } = {}): SafeHtml {
+  const sev =
+    v.severity || v.cvss
+      ? html`<span class="tag tag-sev">${v.severity ?? "cvss"}${v.cvss ? html` <b>${v.cvss.score.toFixed(1)}</b>` : ""}</span>`
+      : "";
+  const ex =
+    v.exploited_in_the_wild === true
+      ? html`<span class="tag tag-hot">Exploited in the wild</span>`
+      : v.exploited_in_the_wild === false
+        ? html`<span class="tag tag-dim">No known exploitation</span>`
+        : v.exploited_in_the_wild === "unknown"
+          ? html`<span class="tag tag-dim">Exploitation unknown</span>`
+          : "";
+  const cve = cves && v.cve?.length ? v.cve.map((c) => html`<span class="tag tag-id">${c}</span>`) : "";
+  return html`<p class="tags">${sev}${ex}${cve}</p>`;
 }
 
-function exploitedBadge(v: Vuln): SafeHtml | "" {
-  if (v.exploited_in_the_wild === true) return html`<span class="badge exploited">Exploited in the wild</span>`;
-  if (v.exploited_in_the_wild === false) return html`<span class="badge muted">No known exploitation</span>`;
-  if (v.exploited_in_the_wild === "unknown") return html`<span class="badge muted">Exploitation unknown</span>`;
-  return "";
-}
-
-function list(items: string[] | undefined, fallback: string): SafeHtml {
-  if (!items?.length) return html`<span class="muted">${fallback}</span>`;
-  return html`<ul class="plain">${items.map((i) => html`<li>${i}</li>`)}</ul>`;
+function versions(items: string[] | undefined, fallback: string): SafeHtml {
+  if (!items?.length) return html`<span class="dim">${fallback}</span>`;
+  return html`<ul class="vlist">${items.map((i) => html`<li>${i}</li>`)}</ul>`;
 }
 
 /** The "what matters first" block: affected, fixed, what to do. */
 function keyFacts(v: Vuln): SafeHtml {
   return html`<dl class="facts">
-<div><dt>Affected versions</dt><dd>${list(v.affected_versions, "See advisory")}</dd></div>
-<div><dt>Fixed versions</dt><dd>${list(v.fixed_versions, "No fixed version listed")}</dd></div>
-<div class="todo"><dt>What to do</dt><dd>${v.mitigation ?? html`<span class="muted">Follow the vendor advisory in the references.</span>`}</dd></div>
+<div class="fact fact-bad"><dt>Affected versions</dt><dd>${versions(v.affected_versions, "See advisory")}</dd></div>
+<div class="fact fact-good"><dt>Fixed versions</dt><dd>${versions(v.fixed_versions, "No fixed version listed")}</dd></div>
+<div class="fact fact-todo"><dt>What to do</dt><dd>${v.mitigation ?? html`<span class="dim">Follow the vendor advisory in the references.</span>`}</dd></div>
 </dl>`;
 }
 
-function softwareLinks(ctx: SiteContext, v: Vuln, path = "/"): SafeHtml {
-  return html`${v.software.map((s, i) => html`${i ? ", " : ""}<a href="${hostUrl(ctx, s, path)}">${ctx.software.get(s)?.name ?? s}</a>`)}`;
+function softwareChips(ctx: SiteContext, v: Vuln): SafeHtml {
+  return html`${v.software.map((s) => html`<a class="chip" href="${hostUrl(ctx, s)}">${ctx.software.get(s)?.name ?? s}</a>`)}`;
+}
+
+function heading(v: Vuln, href: string, level: "h2" | "h3"): SafeHtml {
+  const inner = html`<a href="${href}">${v.nickname ? html`<span class="nick">${v.nickname}</span>` : ""}<span class="vtitle">${v.title}</span></a>`;
+  return level === "h2" ? html`<h2 class="vhead">${inner}</h2>` : html`<h3 class="vhead">${inner}</h3>`;
 }
 
 export function renderApexIndex(ctx: SiteContext, vulns: Vuln[]): string {
   const sw = [...ctx.software.values()]
     .map((s) => ({ s, vs: vulns.filter((v) => v.software.includes(s.slug)) }))
     .sort((a, b) => (b.vs[0]?.published ?? "").localeCompare(a.vs[0]?.published ?? "") || a.s.name.localeCompare(b.s.name));
+  const exploited = vulns.filter((v) => v.exploited_in_the_wild === true).length;
+  const updated = maxDate(vulns.map((v) => v.updated));
 
   const main = html`
-<section class="intro">
-<h1>*2Shell vulnerabilities</h1>
-<p>Short, sourced summaries of vulnerabilities whose names follow the <code>…2Shell</code> pattern: what is affected, what is fixed, and what to do. Each software has its own page at <code>&lt;software&gt;.${ctx.baseDomain}</code>.</p>
+<section class="hero">
+<p class="kicker">vulnerability bulletin</p>
+<h1>Plain facts about <span class="hl">*2Shell</span> bugs.</h1>
+<p class="lead">Short, sourced summaries of vulnerabilities named like <code>React2Shell</code> or <code>PHP2Shell</code>: what is affected, what is fixed, and what to do. Every software has its own page at <code>&lt;software&gt;.${ctx.baseDomain}</code>.</p>
+<dl class="stats">
+<div><dt>entries</dt><dd>${vulns.length}</dd></div>
+<div class="${exploited ? "stat-hot" : ""}"><dt>exploited in the wild</dt><dd>${exploited}</dd></div>
+<div><dt>software</dt><dd>${ctx.software.size}</dd></div>
+${updated ? html`<div><dt>data as of</dt><dd><time datetime="${updated}">${formatDate(updated)}</time></dd></div>` : ""}
+</dl>
 </section>
-<section class="agent-box" aria-labelledby="agent-heading">
-<h2 id="agent-heading">Give this to your AI agent</h2>
+<section class="agent" aria-labelledby="agent-heading">
+<div class="agent-bar"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><h2 id="agent-heading">Give this to your AI agent</h2></div>
 <div class="agent-cmd"><span class="prompt" aria-hidden="true">$</span><code id="agent-prompt">${agentPrompt(ctx)}</code><button type="button" class="copy" data-copy="agent-prompt" hidden>Copy</button></div>
-<p class="note">Your agent reads <a href="${apexUrl(ctx, SKILL_PATH)}">${ctx.baseDomain}${SKILL_PATH}</a>: instructions plus every entry, as Markdown.</p>
+<p class="agent-note">The agent reads <a href="${apexUrl(ctx, SKILL_PATH)}">${apexUrl(ctx, SKILL_PATH).replace(/^https?:\/\//, "")}</a>: instructions plus every entry, as Markdown.</p>
 </section>
 <section>
-<h2>Latest vulnerabilities</h2>
+<h2 class="section-title">Latest vulnerabilities</h2>
 ${
   vulns.length
-    ? html`<ol class="cards">${vulns.map(
-        (v) => html`<li class="card">
-<p class="meta"><time datetime="${v.published}">${formatDate(v.published)}</time> · ${softwareLinks(ctx, v)}</p>
-<h3><a href="${hostUrl(ctx, v.software[0]!, `/${v.id}`)}">${displayName(v)}</a></h3>
-<p class="badges">${severityBadge(v)} ${exploitedBadge(v)} ${v.cve?.length ? html`<span class="badge muted">${v.cve.join(", ")}</span>` : ""}</p>
-<p>${v.summary}</p>
+    ? html`<ol class="feed">${vulns.map(
+        (v) => html`<li class="entry ${sevClass(v)}">
+<time class="entry-date" datetime="${v.published}">${formatDate(v.published)}</time>
+<div class="entry-body">
+${heading(v, hostUrl(ctx, v.software[0]!, `/${v.id}`), "h3")}
+${tags(v)}
+<p class="entry-summary">${v.summary}</p>
+<p class="chips">${softwareChips(ctx, v)}</p>
+</div>
 </li>`,
       )}</ol>`
-    : html`<p class="muted">No entries yet. <a href="${ctx.repoUrl}">Contribute one.</a></p>`
+    : html`<p class="dim">No entries yet. <a href="${ctx.repoUrl}">Contribute one.</a></p>`
 }
 </section>
-<section>
-<h2>Software</h2>
+<section id="software">
+<h2 class="section-title">Software</h2>
 ${
   sw.length
-    ? html`<ul class="software-list">${sw.map(
-        ({ s, vs }) => html`<li><a href="${hostUrl(ctx, s.slug)}">${s.name}</a> <span class="muted">${s.slug}.${ctx.baseDomain} · ${vs.length} ${vs.length === 1 ? "entry" : "entries"}</span></li>`,
+    ? html`<ul class="sw-grid">${sw.map(
+        ({ s, vs }) => html`<li><a class="sw-tile${vs.some((v) => v.exploited_in_the_wild === true) ? " sw-hot" : ""}" href="${hostUrl(ctx, s.slug)}">
+<span class="sw-name">${s.name}</span>
+<span class="sw-host">${s.slug}.${ctx.baseDomain}</span>
+<span class="sw-count">${vs.length} ${vs.length === 1 ? "entry" : "entries"}</span>
+</a></li>`,
       )}</ul>`
-    : html`<p class="muted">No software yet.</p>`
+    : html`<p class="dim">No software yet.</p>`
 }
 </section>`;
 
@@ -155,7 +192,7 @@ ${
     title: `${ctx.name} – *2Shell vulnerabilities`,
     description: "Sourced summaries of *2Shell vulnerabilities: affected versions, fixed versions, and what to do.",
     canonical: apexUrl(ctx),
-    updated: maxDate(vulns.map((v) => v.updated)),
+    updated,
     main,
     script: true,
   });
@@ -163,25 +200,25 @@ ${
 
 export function renderSoftwareIndex(ctx: SiteContext, sw: Software, vulns: Vuln[]): string {
   const main = html`
-<section class="intro">
-<p class="crumbs"><a href="${apexUrl(ctx)}">All software</a></p>
+<section class="hero hero-sw">
+<p class="kicker"><a href="${apexUrl(ctx)}">${ctx.baseDomain}</a> <span class="sep">/</span> ${sw.slug}</p>
 <h1>${sw.name}</h1>
-<p class="muted">${sw.homepage ? html`<a href="${sw.homepage}" rel="noopener noreferrer">${sw.homepage}</a>` : ""}${
-    sw.aliases.length ? html`${sw.homepage ? " · " : ""}also at ${sw.aliases.map((a, i) => html`${i ? ", " : ""}${a}.${ctx.baseDomain}`)}` : ""
+<p class="hero-meta">${sw.homepage ? html`<a href="${sw.homepage}" rel="noopener noreferrer">${sw.homepage.replace(/^https:\/\//, "").replace(/\/$/, "")}</a>` : ""}${
+    sw.aliases.length ? html`${sw.homepage ? html` <span class="sep">/</span> ` : ""}also ${sw.aliases.map((a, i) => html`${i ? ", " : ""}${a}.${ctx.baseDomain}`)}` : ""
   }</p>
 </section>
 ${
   vulns.length
-    ? html`<ol class="cards">${vulns.map(
-        (v) => html`<li class="card">
-<h2><a href="/${v.id}">${displayName(v)}</a></h2>
-<p class="badges">${severityBadge(v)} ${exploitedBadge(v)} ${v.cve?.length ? html`<span class="badge muted">${v.cve.join(", ")}</span>` : ""}</p>
+    ? html`<div class="advisories">${vulns.map(
+        (v) => html`<article class="advisory ${sevClass(v)}">
+${heading(v, `/${v.id}`, "h2")}
+${tags(v)}
 ${keyFacts(v)}
-<p>${v.summary}</p>
-<p class="meta">Published <time datetime="${v.published}">${formatDate(v.published)}</time> · Updated <time datetime="${v.updated}">${formatDate(v.updated)}</time> · <a href="/${v.id}">Details</a></p>
-</li>`,
-      )}</ol>`
-    : html`<p class="muted">No known *2Shell entries for ${sw.name} yet.</p>`
+<p class="advisory-summary">${v.summary}</p>
+<p class="advisory-foot">Published <time datetime="${v.published}">${formatDate(v.published)}</time> <span class="sep">/</span> updated <time datetime="${v.updated}">${formatDate(v.updated)}</time> <a class="more" href="/${v.id}">Details</a></p>
+</article>`,
+      )}</div>`
+    : html`<p class="dim">No known *2Shell entries for ${sw.name} yet.</p>`
 }`;
 
   return layout(ctx, {
@@ -197,23 +234,25 @@ export function renderVulnDetail(ctx: SiteContext, v: Vuln, onSlug: string): str
   const sw = ctx.software.get(onSlug)!;
   const cvss = v.cvss;
   const main = html`
-<article>
-<p class="crumbs"><a href="${apexUrl(ctx)}">All software</a> › <a href="/">${sw.name}</a></p>
-<h1>${v.nickname ? html`<span class="nickname">${v.nickname}</span> ` : ""}${v.title}</h1>
-<p class="badges">${severityBadge(v)} ${exploitedBadge(v)}</p>
+<article class="detail ${sevClass(v)}">
+<header class="hero hero-detail">
+<p class="kicker"><a href="${apexUrl(ctx)}">${ctx.baseDomain}</a> <span class="sep">/</span> <a href="/">${sw.slug}</a> <span class="sep">/</span> ${v.id}</p>
+<h1>${v.nickname ? html`<span class="nick">${v.nickname}</span>` : ""}<span class="vtitle">${v.title}</span></h1>
+${tags(v, { cves: false })}
 <p class="lead">${v.summary}</p>
+</header>
 ${keyFacts(v)}
-<dl class="meta-list">
-${v.cve?.length ? html`<div><dt>CVE</dt><dd>${v.cve.map((c, i) => html`${i ? ", " : ""}<a href="https://www.cve.org/CVERecord?id=${c}" rel="noopener noreferrer">${c}</a>`)}</dd></div>` : ""}
-${cvss ? html`<div><dt>CVSS</dt><dd>${cvss.score.toFixed(1)} <code class="vector">${cvss.vector}</code></dd></div>` : ""}
-<div><dt>Affects</dt><dd>${softwareLinks(ctx, v)}</dd></div>
+<dl class="meta-grid">
+${v.cve?.length ? html`<div><dt>CVE</dt><dd>${v.cve.map((c) => html`<a href="https://www.cve.org/CVERecord?id=${c}" rel="noopener noreferrer">${c}</a>`)}</dd></div>` : ""}
+${cvss ? html`<div class="meta-cvss"><dt>CVSS</dt><dd><b>${cvss.score.toFixed(1)}</b> <code class="vector">${cvss.vector}</code></dd></div>` : ""}
+<div><dt>Affects</dt><dd>${softwareChips(ctx, v)}</dd></div>
 <div><dt>Published</dt><dd><time datetime="${v.published}">${formatDate(v.published)}</time></dd></div>
 <div><dt>Updated</dt><dd><time datetime="${v.updated}">${formatDate(v.updated)}</time></dd></div>
 </dl>
 <div class="prose">${raw(renderMarkdown(v.body))}</div>
-<section>
+<section class="refs-block">
 <h2>References</h2>
-<ul class="refs">${v.references.map((r) => html`<li><a href="${r}" rel="noopener noreferrer">${r}</a></li>`)}</ul>
+<ol class="refs">${v.references.map((r) => html`<li><a href="${r}" rel="noopener noreferrer">${r}</a></li>`)}</ol>
 </section>
 </article>`;
 
@@ -228,11 +267,11 @@ ${cvss ? html`<div><dt>CVSS</dt><dd>${cvss.score.toFixed(1)} <code class="vector
 
 export function renderNotFound(ctx: SiteContext): string {
   const main = html`
-<section class="intro">
+<section class="hero hero-404">
+<p class="kicker">error 404</p>
 <h1>Not found</h1>
-<p>There is no page at this address. The software may not be listed yet, or the entry may have a different ID.</p>
-<p><a href="${apexUrl(ctx)}">Go to the overview of all *2Shell vulnerabilities</a></p>
-<p>Missing something? <a href="${ctx.repoUrl}">Contribute an entry on GitHub.</a></p>
+<p class="lead">There is no page at this address. The software may not be listed yet, or the entry may have a different ID.</p>
+<p class="actions"><a class="btn" href="${apexUrl(ctx)}">Overview of all *2Shell vulnerabilities</a> <a class="btn btn-ghost" href="${ctx.repoUrl}">Contribute an entry on GitHub</a></p>
 </section>`;
   return layout(ctx, { title: `Not found – ${ctx.name}`, description: "Page not found.", main, noindex: true });
 }

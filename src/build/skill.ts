@@ -5,8 +5,8 @@ import { apexUrl, hostUrl, type SiteContext } from "./templates.ts";
 export const SKILL_PATH = "/skill";
 
 /** The one-line prompt shown on the main page for people to paste into their AI agent. */
-export function agentPrompt(ctx: Pick<SiteContext, "baseDomain">): string {
-  return `Check my systems for *2Shell vulnerabilities: https://${ctx.baseDomain}${SKILL_PATH}`;
+export function agentPrompt(ctx: SiteContext): string {
+  return `Check my systems for *2Shell vulnerabilities: ${apexUrl(ctx, SKILL_PATH)}`;
 }
 
 const oneLine = (s: string) => s.replace(/\s+/g, " ").trim();

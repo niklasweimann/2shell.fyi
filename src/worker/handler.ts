@@ -58,7 +58,9 @@ export async function handle(request: Request, assets: AssetFetcher, table: Rout
 
   // Never forward the asset layer's redirects: they would expose /_apex or /_hosts.
   if (res.status === 200 || res.status === 304) {
-    const extra: Record<string, string> = { "Cache-Control": HTML_CACHE };
+    // Local preview (*.localhost): never cache, so rebuilt pages show up immediately.
+    const local = url.hostname === "localhost" || url.hostname.endsWith(".localhost");
+    const extra: Record<string, string> = { "Cache-Control": local ? "no-store" : HTML_CACHE };
     if (r.path.endsWith(".md")) {
       extra["Content-Type"] = "text/markdown; charset=utf-8";
       extra["Access-Control-Allow-Origin"] = "*";

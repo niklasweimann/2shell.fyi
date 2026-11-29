@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { loadDataset, ValidationError, splitFrontmatter } from "../src/lib/load.ts";
 import { renderMarkdown } from "../src/lib/markdown.ts";
-import { ROOT } from "../src/build/build.ts";
+import { ROOT, buildSite } from "../src/build/build.ts";
 import { buildFixtures, FIXTURES } from "./helpers.ts";
 
 /** Creates a dataset dir from a map of relative path -> content. */
@@ -252,6 +252,18 @@ describe("build output", () => {
     expect(skill).toContain("https://examplehttpd.2shell.fyi/CVE-0000-00001 , https://democms.2shell.fyi/CVE-0000-00001");
     expect(skill).toContain("also known as exhttpd, example-httpd");
     expect(skill.indexOf("CVE-0000-00001")).toBeLessThan(skill.indexOf("fixture-older"));
+  });
+
+  it("builds a local preview on http://*.localhost:<port> with --dev", () => {
+    const dir = mkdtempSync(join(tmpdir(), "2shell-dev-"));
+    const dev = buildSite({ dataDir: FIXTURES, outDir: join(dir, "dist"), routesFile: join(dir, "r.json"), dev: { port: "8787" } });
+    expect(dev.routes.baseDomain).toBe("localhost");
+    const apex = readFileSync(join(dir, "dist/_apex/index.html"), "utf8");
+    expect(apex).toContain('href="http://examplehttpd.localhost:8787/CVE-0000-00001"');
+    expect(apex).not.toContain("2shell.fyi/");
+    expect(readFileSync(join(dir, "dist/_headers"), "utf8")).toContain("no-store");
+    // the production build never points at localhost
+    expect(read("_apex/index.html")).not.toContain("localhost");
   });
 
   it("does not deploy fixtures in the real build", () => {

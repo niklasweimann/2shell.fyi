@@ -97,25 +97,42 @@ npm install
 |---|---|
 | `npm run validate` | Validate `data/` only |
 | `npm run build` | Render `data/` into `dist/` and write `src/generated/routes.json` |
-| `npm run dev` | Build and start `wrangler dev` on port 8787 |
+| `npm run dev` | Local preview of `data/` in the browser (see below) |
 | `npm run dev:fixtures` | Same, with the fictional test fixtures |
 | `npm run lint` | ESLint and `tsc --noEmit` (run a build first, the worker imports the generated route table) |
 | `npm test` | Unit tests: validation, Markdown safety, build output, host routing, aliases, 404 |
 | `npm run test:e2e` | Builds the fixtures, starts a real `wrangler dev`, and checks routing with simulated Host headers |
 
-### Simulating hosts locally
+### Local preview
 
-`wrangler dev` runs with `--infer-origin-from-routes=false`, so the Worker sees the Host header you send:
+```bash
+npm run dev
+```
+
+Then open <http://localhost:8787/> in the browser. The preview build uses `localhost` as the base domain, so every software page works under its own subdomain and links between pages stay local:
+
+- <http://localhost:8787/>: overview
+- <http://nginx.localhost:8787/>: a software page
+- <http://php.localhost:8787/php2shell>: a detail page
+- <http://wp.localhost:8787/>: an alias, redirects to `wordpress.localhost`
+
+Chrome, Firefox and Edge resolve `*.localhost` on their own. If your browser or OS does not (some Safari setups), add the hosts you need to `/etc/hosts`, for example `127.0.0.1 nginx.localhost`.
+
+After editing data or styles, stop the server (Ctrl+C) and run `npm run dev` again. The preview build is not cached by the browser.
+
+Never deploy a preview build: `npm run deploy` and CI always run a fresh production build first.
+
+### Simulating production hosts
+
+To test the production host names, build normally and send a Host header:
+
+```bash
+npm run build && npx wrangler dev --infer-origin-from-routes=false
+```
 
 ```bash
 curl -i -H "Host: nginx.2shell.fyi" http://localhost:8787/
 ```
-
-```bash
-curl -i -H "Host: www.2shell.fyi" http://localhost:8787/some/path
-```
-
-In a browser you can instead add lines such as `127.0.0.1 nginx.2shell.fyi` to `/etc/hosts` and open `http://nginx.2shell.fyi:8787/`.
 
 ### How it works
 
