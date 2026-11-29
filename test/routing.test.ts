@@ -1,0 +1,187 @@
+import { describe, expect, it, beforeAll } from "vitest";
+import { resolveRequest, type RouteTable } from "../src/worker/router.ts";
+import { handle, SECURITY_HEADERS } from "../src/worker/handler.ts";
+import { buildFixtures, fileAssets } from "./helpers.ts";
+
+const table: RouteTable = {
+  baseDomain: "2shell.fyi",
+  hosts: ["examplehttpd", "democms"],
+  aliases: { exhttpd: "examplehttpd", "example-httpd": "examplehttpd" },
+};
+const r = (u: string) => resolveRequest(new URL(u), table);
+
+describe("resolveRequest (host routing)", () => {
+  it("maps the apex to /_apex", () => {
+    expect(r("https://2shell.fyi/")).toEqual({ kind: "asset", path: "/_apex/index.html" });
+    expect(r("https://2SHELL.fyi./")).toEqual({ kind: "asset", path: "/_apex/index.html" });
+  });
+
+  it("maps software hosts to /_hosts/<slug>", () => {
+    expect(r("https://examplehttpd.2shell.fyi/")).toEqual({ kind: "asset", path: "/_hosts/examplehttpd/index.html" });
+    expect(r("https://democms.2shell.fyi/CVE-0000-00001")).toEqual({
+      kind: "asset",
+      path: "/_hosts/democms/CVE-0000-00001.html",
+    });
+    expect(r("https://democms.2shell.fyi/fixture-older")).toEqual({
+      kind: "asset",
+      path: "/_hosts/democms/fixture-older.html",
+    });
+  });
+
+  it("redirects www to the apex, keeping the path", () => {
+    expect(r("https://www.2shell.fyi/a/b?x=1")).toEqual({ kind: "redirect", location: "https://2shell.fyi/a/b?x=1" });
+  });
+
+  it("redirects aliases to the canonical slug, keeping path and query", () => {
+    expect(r("https://exhttpd.2shell.fyi/")).toEqual({ kind: "redirect", location: "https://examplehttpd.2shell.fyi/" });
+    expect(r("https://example-httpd.2shell.fyi/CVE-0000-00001?q=1")).toEqual({
+      kind: "redirect",
+      location: "https://examplehttpd.2shell.fyi/CVE-0000-00001?q=1",
+    });
+    // also for paths that will 404 on the target
+    expect(r("https://exhttpd.2shell.fyi/does/not/exist")).toEqual({
+      kind: "redirect",
+      location: "https://examplehttpd.2shell.fyi/does/not/exist",
+    });
+  });
+
+  it("keeps scheme and port in redirects for local testing", () => {
+    expect(r("http://exhttpd.2shell.fyi:8787/x")).toEqual({
+      kind: "redirect",
+      location: "http://examplehttpd.2shell.fyi:8787/x",
+    });
+  });
+
+  it("normalises CVE case and trailing slashes with a redirect", () => {
+    expect(r("https://democms.2shell.fyi/cve-0000-00001")).toEqual({
+      kind: "redirect",
+      location: "https://democms.2shell.fyi/CVE-0000-00001",
+    });
+    expect(r("https://democms.2shell.fyi/fixture-older/")).toEqual({
+      kind: "redirect",
+      location: "https://democms.2shell.fyi/fixture-older",
+    });
+  });
+
+  it.each([
+    "https://unknown.2shell.fyi/",
+    "https://a.b.2shell.fyi/",
+    "https://www.examplehttpd.2shell.fyi/",
+    "https://example.com/",
+    "https://2shell.fyi.evil.com/",
+    "https://xn--2shell.fyi/",
+    "https://2shell.fyi/CVE-0000-00001",
+    "https://2shell.fyi/index.html",
+    "https://2shell.fyi/_apex/index.html",
+    "https://democms.2shell.fyi/_hosts/democms/index.html",
+    "https://democms.2shell.fyi/index.html",
+    "https://democms.2shell.fyi/CVE-0000-00001.html",
+    "https://democms.2shell.fyi/a/b",
+    "https://democms.2shell.fyi/..%2f_apex",
+    "https://democms.2shell.fyi/Fixture-Older",
+  ])("returns notfound for %s", (u) => {
+    expect(r(u)).toEqual({ kind: "notfound" });
+  });
+
+  it("never puts internal prefixes into redirect locations", () => {
+    for (const u of [
+      "https://www.2shell.fyi/",
+      "https://exhttpd.2shell.fyi/",
+      "https://democms.2shell.fyi/cve-0000-00001/",
+      "https://democms.2shell.fyi/fixture-older/",
+    ]) {
+      const res = r(u);
+      expect(res.kind).toBe("redirect");
+      if (res.kind === "redirect") expect(res.location).not.toMatch(/_apex|_hosts/);
+    }
+  });
+});
+
+describe("handle (worker against the built fixtures)", () => {
+  let assets: ReturnType<typeof fileAssets>;
+  let routes: RouteTable;
+
+  beforeAll(() => {
+    const built = buildFixtures();
+    routes = built.routes;
+    assets = fileAssets(built.outDir);
+  });
+
+  const get = (u: string, init?: RequestInit) => handle(new Request(u, init), assets, routes);
+
+  it("serves the apex overview with security headers", async () => {
+    const res = await get("https://2shell.fyi/");
+    expect(res.status).toBe(200);
+    const body = await res.text();
+    expect(body).toContain("Latest vulnerabilities");
+    for (const [k, v] of Object.entries(SECURITY_HEADERS)) expect(res.headers.get(k)).toBe(v);
+    expect(res.headers.get("Strict-Transport-Security")).toContain("includeSubDomains");
+    expect(res.headers.get("Content-Security-Policy")).toContain("default-src 'none'");
+  });
+
+  it("serves a software page and a detail page", async () => {
+    const sw = await get("https://examplehttpd.2shell.fyi/");
+    expect(sw.status).toBe(200);
+    expect(await sw.text()).toContain("ExampleHTTPd (fictional)");
+
+    const detail = await get("https://democms.2shell.fyi/CVE-0000-00001");
+    expect(detail.status).toBe(200);
+    expect(await detail.text()).toContain("Fixture2Shell");
+  });
+
+  it("returns 301 for aliases and www without touching assets", async () => {
+    const before = assets.requested.length;
+    const res = await get("https://exhttpd.2shell.fyi/CVE-0000-00001");
+    expect(res.status).toBe(301);
+    expect(res.headers.get("Location")).toBe("https://examplehttpd.2shell.fyi/CVE-0000-00001");
+    const www = await get("https://www.2shell.fyi/foo");
+    expect(www.status).toBe(301);
+    expect(www.headers.get("Location")).toBe("https://2shell.fyi/foo");
+    expect(assets.requested.length).toBe(before);
+  });
+
+  it.each([
+    "https://unknown.2shell.fyi/",
+    "https://examplehttpd.2shell.fyi/fixture-older", // exists, but not for this software
+    "https://democms.2shell.fyi/does-not-exist",
+    "https://2shell.fyi/nope",
+    "https://2shell.fyi/_apex/index.html",
+  ])("serves the 404 page for %s", async (u) => {
+    const res = await get(u);
+    expect(res.status).toBe(404);
+    const body = await res.text();
+    expect(body).toContain("Not found");
+    expect(body).toContain('href="https://2shell.fyi/"');
+    expect(body).toMatch(/Contribute an entry/);
+    expect(res.headers.get("Content-Security-Policy")).toBe(SECURITY_HEADERS["Content-Security-Policy"]);
+  });
+
+  it("rejects non-GET methods", async () => {
+    const res = await get("https://2shell.fyi/", { method: "POST" });
+    expect(res.status).toBe(405);
+  });
+
+  it("supports HEAD and conditional requests", async () => {
+    const head = await get("https://democms.2shell.fyi/", { method: "HEAD" });
+    expect(head.status).toBe(200);
+    const etag = head.headers.get("ETag")!;
+    const cond = await get("https://democms.2shell.fyi/", { headers: { "If-None-Match": etag } });
+    expect(cond.status).toBe(304);
+    const head404 = await get("https://nope.2shell.fyi/", { method: "HEAD" });
+    expect(head404.status).toBe(404);
+    expect(await head404.text()).toBe("");
+  });
+
+  it("does not forward redirects from the asset layer", async () => {
+    const redirecting = {
+      async fetch(req: Request) {
+        const p = new URL(req.url).pathname;
+        if (p === "/_apex/404.html") return new Response("<h1>Not found</h1>", { status: 200 });
+        return new Response(null, { status: 307, headers: { Location: "/_hosts/democms/" } });
+      },
+    };
+    const res = await handle(new Request("https://democms.2shell.fyi/"), redirecting, routes);
+    expect(res.status).toBe(404);
+    expect(res.headers.get("Location")).toBeNull();
+  });
+});
