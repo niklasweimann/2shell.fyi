@@ -53,7 +53,13 @@ export function resolveRequest(url: URL, table: RouteTable): Resolution {
   const prefix = site.kind === "apex" ? "/_apex" : `/_hosts/${site.slug}`;
   const path = url.pathname;
   if (path === "/") return { kind: "asset", path: `${prefix}/index.html` };
-  if (site.kind === "apex") return { kind: "notfound" };
+  if (site.kind === "apex") {
+    if (path === "/skill") return { kind: "asset", path: "/_apex/skill.md" };
+    if (path === "/skill/" || path === "/skill.md" || path === "/SKILL.md") {
+      return { kind: "redirect", location: `${originFor(url, hostname)}/skill` };
+    }
+    return { kind: "notfound" };
+  }
 
   // "/<id>" or "/<id>/" on a software host
   const m = /^\/([^/]+)(\/?)$/.exec(path);

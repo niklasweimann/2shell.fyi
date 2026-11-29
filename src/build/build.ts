@@ -6,6 +6,7 @@ import { loadDataset } from "../lib/load.ts";
 import type { RouteTable } from "../worker/router.ts";
 import { renderApexIndex, renderNotFound, renderSoftwareIndex, renderVulnDetail, type SiteContext } from "./templates.ts";
 import { SITE } from "../../site.config.ts";
+import { renderSkill } from "./skill.ts";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -48,17 +49,21 @@ export function buildSite(opts: BuildOptions): BuildResult {
   const css = readFileSync(join(ROOT, "assets/style.css"));
   const cssName = `style.${createHash("sha256").update(css).digest("hex").slice(0, 12)}.css`;
   write(join(opts.outDir, "assets", cssName), css);
+  const js = readFileSync(join(ROOT, "assets/copy.js"));
+  const jsName = `copy.${createHash("sha256").update(js).digest("hex").slice(0, 12)}.js`;
+  write(join(opts.outDir, "assets", jsName), js);
   write(join(opts.outDir, "assets/favicon.svg"), readFileSync(join(ROOT, "assets/favicon.svg")));
   // _headers only applies to responses served without the worker (here: /assets/*).
   write(
     join(opts.outDir, "_headers"),
-    `/assets/*\n  X-Content-Type-Options: nosniff\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  Cross-Origin-Resource-Policy: same-site\n\n/assets/style.*\n  Cache-Control: public, max-age=31536000, immutable\n`,
+    `/assets/*\n  X-Content-Type-Options: nosniff\n  Strict-Transport-Security: max-age=31536000; includeSubDomains\n  Cross-Origin-Resource-Policy: same-site\n\n/assets/style.*\n  Cache-Control: public, max-age=31536000, immutable\n\n/assets/copy.*\n  Cache-Control: public, max-age=31536000, immutable\n`,
   );
 
-  const ctx: SiteContext = { ...site, cssPath: `/assets/${cssName}`, software: data.software };
+  const ctx: SiteContext = { ...site, cssPath: `/assets/${cssName}`, jsPath: `/assets/${jsName}`, software: data.software };
 
   write(join(opts.outDir, "_apex/index.html"), renderApexIndex(ctx, data.vulns));
   write(join(opts.outDir, "_apex/404.html"), renderNotFound(ctx));
+  write(join(opts.outDir, "_apex/skill.md"), renderSkill(ctx, [...data.software.values()], data.vulns));
 
   for (const sw of data.software.values()) {
     const vs = data.vulns.filter((v) => v.software.includes(sw.slug));

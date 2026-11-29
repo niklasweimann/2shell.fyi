@@ -1,6 +1,7 @@
 import { html, raw, type SafeHtml } from "./html.ts";
 import { renderMarkdown } from "../lib/markdown.ts";
 import type { Software, Vuln } from "../lib/schema.ts";
+import { agentPrompt, SKILL_PATH } from "./skill.ts";
 
 export interface SiteContext {
   baseDomain: string;
@@ -9,6 +10,8 @@ export interface SiteContext {
   repoUrl: string;
   /** Path of the fingerprinted stylesheet, e.g. /assets/style.abc123.css */
   cssPath: string;
+  /** Path of the fingerprinted copy-button script (only loaded on the main page). */
+  jsPath: string;
   software: Map<string, Software>;
 }
 
@@ -28,7 +31,15 @@ function formatDate(d: string): string {
 
 function layout(
   ctx: SiteContext,
-  opts: { title: string; description: string; canonical?: string; updated?: string; main: SafeHtml; noindex?: boolean },
+  opts: {
+    title: string;
+    description: string;
+    canonical?: string;
+    updated?: string;
+    main: SafeHtml;
+    noindex?: boolean;
+    script?: boolean;
+  },
 ): string {
   const page = html`<!doctype html>
 <html lang="en">
@@ -42,6 +53,7 @@ ${opts.canonical ? html`<link rel="canonical" href="${opts.canonical}">` : ""}
 ${opts.noindex ? html`<meta name="robots" content="noindex">` : ""}
 <link rel="stylesheet" href="${ctx.cssPath}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+${opts.script ? html`<script src="${ctx.jsPath}" defer></script>` : ""}
 </head>
 <body>
 <header class="site-header"><div class="wrap">
@@ -108,6 +120,11 @@ export function renderApexIndex(ctx: SiteContext, vulns: Vuln[]): string {
 <h1>*2Shell vulnerabilities</h1>
 <p>Short, sourced summaries of vulnerabilities whose names follow the <code>…2Shell</code> pattern: what is affected, what is fixed, and what to do. Each software has its own page at <code>&lt;software&gt;.${ctx.baseDomain}</code>.</p>
 </section>
+<section class="agent-box" aria-labelledby="agent-heading">
+<h2 id="agent-heading">Give this to your AI agent</h2>
+<div class="agent-cmd"><span class="prompt" aria-hidden="true">$</span><code id="agent-prompt">${agentPrompt(ctx)}</code><button type="button" class="copy" data-copy="agent-prompt" hidden>Copy</button></div>
+<p class="note">Your agent reads <a href="${apexUrl(ctx, SKILL_PATH)}">${ctx.baseDomain}${SKILL_PATH}</a>: instructions plus every entry, as Markdown.</p>
+</section>
 <section>
 <h2>Latest vulnerabilities</h2>
 ${
@@ -140,6 +157,7 @@ ${
     canonical: apexUrl(ctx),
     updated: maxDate(vulns.map((v) => v.updated)),
     main,
+    script: true,
   });
 }
 

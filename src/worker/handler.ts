@@ -6,7 +6,7 @@ export interface AssetFetcher {
 
 export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   "Content-Security-Policy":
-    "default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+    "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
   "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
@@ -57,6 +57,15 @@ export async function handle(request: Request, assets: AssetFetcher, table: Rout
   const res = await assets.fetch(new Request(new URL(r.path, url.origin), { method: request.method, headers }));
 
   // Never forward the asset layer's redirects: they would expose /_apex or /_hosts.
-  if (res.status === 200 || res.status === 304) return withHeaders(res, res.status, { "Cache-Control": HTML_CACHE });
+  if (res.status === 200 || res.status === 304) {
+    const extra: Record<string, string> = { "Cache-Control": HTML_CACHE };
+    if (r.path.endsWith(".md")) {
+      extra["Content-Type"] = "text/markdown; charset=utf-8";
+      extra["Access-Control-Allow-Origin"] = "*";
+    } else if (r.path.endsWith(".html")) {
+      extra["Content-Type"] = "text/html; charset=utf-8";
+    }
+    return withHeaders(res, res.status, extra);
+  }
   return notFound(url, assets, request.method);
 }

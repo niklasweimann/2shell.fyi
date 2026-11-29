@@ -65,3 +65,16 @@ ul.plain { margin: 0; padding-left: 1.1rem; }
   .facts { grid-template-columns: 1fr; }
   h1 { font-size: 1.45rem; }
 }
+.agent-box { background: #11161c; color: #f4f5f6; border-radius: 14px; padding: 1rem; margin: 1.5rem 0 0.5rem; }
+.agent-box h2 { margin: 0 0 0.75rem; font-size: 1.05rem; text-align: center; }
+.agent-cmd { display: flex; align-items: center; gap: 0.75rem; background: #1d242c; border-radius: 10px; padding: 0.6rem 0.6rem 0.6rem 0.9rem; }
+.agent-cmd .prompt { color: #8a939e; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.agent-cmd code { flex: 1; min-width: 0; font-size: 0.95rem; overflow-wrap: anywhere; user-select: all; }
+.agent-cmd .copy { flex: none; font: inherit; font-weight: 700; background: #fff; color: #11161c; border: 0; border-radius: 8px; padding: 0.45rem 1rem; cursor: pointer; }
+.agent-cmd .copy:focus-visible { outline: 2px solid #8ab4ff; outline-offset: 2px; }
+.agent-box .note { margin: 0.6rem 0 0; font-size: 0.82rem; color: #a9b1bb; text-align: center; }
+.agent-box a { color: #8ab4ff; }
+@media (prefers-color-scheme: dark) { .agent-box { border: 1px solid var(--line); } }
+.prose table { display: block; overflow-x: auto; border-collapse: collapse; margin: 1rem 0; font-size: 0.92rem; }
+.prose th, .prose td { border: 1px solid var(--line); padding: 0.4rem 0.6rem; text-align: left; vertical-align: top; }
+.prose th { background: var(--card); }

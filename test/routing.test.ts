@@ -28,6 +28,13 @@ describe("resolveRequest (host routing)", () => {
     });
   });
 
+  it("serves the agent skill on the apex only", () => {
+    expect(r("https://2shell.fyi/skill")).toEqual({ kind: "asset", path: "/_apex/skill.md" });
+    expect(r("https://2shell.fyi/skill/")).toEqual({ kind: "redirect", location: "https://2shell.fyi/skill" });
+    expect(r("https://2shell.fyi/SKILL.md")).toEqual({ kind: "redirect", location: "https://2shell.fyi/skill" });
+    expect(r("https://democms.2shell.fyi/skill")).toEqual({ kind: "asset", path: "/_hosts/democms/skill.html" });
+  });
+
   it("redirects www to the apex, keeping the path", () => {
     expect(r("https://www.2shell.fyi/a/b?x=1")).toEqual({ kind: "redirect", location: "https://2shell.fyi/a/b?x=1" });
   });
@@ -154,6 +161,17 @@ describe("handle (worker against the built fixtures)", () => {
     expect(body).toContain('href="https://2shell.fyi/"');
     expect(body).toMatch(/Contribute an entry/);
     expect(res.headers.get("Content-Security-Policy")).toBe(SECURITY_HEADERS["Content-Security-Policy"]);
+  });
+
+  it("serves the skill as Markdown", async () => {
+    const res = await get("https://2shell.fyi/skill");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toBe("text/markdown; charset=utf-8");
+    expect(res.headers.get("Access-Control-Allow-Origin")).toBe("*");
+    expect(await res.text()).toContain("name: 2shell-fyi");
+    const html = await get("https://2shell.fyi/");
+    expect(html.headers.get("Content-Type")).toBe("text/html; charset=utf-8");
+    expect((await get("https://democms.2shell.fyi/skill")).status).toBe(404);
   });
 
   it("rejects non-GET methods", async () => {

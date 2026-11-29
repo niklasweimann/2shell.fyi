@@ -54,6 +54,7 @@ execFileSync("npx", ["tsx", "src/build/cli.ts", "--data", "test/fixtures/data", 
   stdio: "inherit",
 });
 const css = readdirSync(join(ROOT, "dist/assets")).find((f) => f.startsWith("style."))!;
+const js = readdirSync(join(ROOT, "dist/assets")).find((f) => f.startsWith("copy."))!;
 
 const dev = spawn("npx", ["wrangler", "dev", "--port", String(PORT), "--ip", "127.0.0.1", "--infer-origin-from-routes=false"], {
   cwd: ROOT,
@@ -94,6 +95,10 @@ try {
     ["shared stylesheet", "democms.2shell.fyi", `/assets/${css}`, 200,
       (r) => String(r.headers["cache-control"]).includes("immutable")],
     ["favicon", "nope.2shell.fyi", "/assets/favicon.svg", 200],
+    ["agent skill", "2shell.fyi", "/skill", 200,
+      (r) => String(r.headers["content-type"]).startsWith("text/markdown") && r.body.includes("name: 2shell-fyi")],
+    ["skill only on apex", "democms.2shell.fyi", "/skill", 404],
+    ["copy script", "2shell.fyi", `/assets/${js}`, 200],
   ];
 
   for (const [name, host, path, status, extra] of cases) {
