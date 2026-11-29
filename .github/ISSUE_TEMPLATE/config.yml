@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Contributing guidelines
+    url: https://github.com/niklasweimann/2shell_fyi/blob/main/.github/CONTRIBUTING.md
+    about: What belongs on 2shell.fyi and which sources count.

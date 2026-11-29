@@ -1,0 +1,26 @@
+name: Report a correction
+description: Something on 2shell.fyi is wrong or out of date
+title: "[Correction] "
+labels: [correction]
+body:
+  - type: input
+    id: page
+    attributes:
+      label: Page
+      placeholder: e.g. https://php.2shell.fyi/php2shell
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: What is wrong?
+      placeholder: e.g. Fixed version should be 8.4.28, not 8.4.27.
+    validations:
+      required: true
+  - type: textarea
+    id: sources
+    attributes:
+      label: Source
+      description: Link to the vendor advisory or other primary source that shows the correct information.
+    validations:
+      required: true

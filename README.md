@@ -17,6 +17,8 @@ All content lives in this repo; a small TypeScript build script renders it to HT
 
 Content rule: **do not invent vulnerability data.** Every fact must come from a source you checked: the vendor advisory, NVD, or CISA KEV. Put those links in `references`.
 
+Please read the [contributing guidelines](.github/CONTRIBUTING.md) first: what is in scope, which sources count, and what must never be posted. Pull requests get a checklist from the [PR template](.github/PULL_REQUEST_TEMPLATE.md).
+
 ### 1. The software (once per product)
 
 `data/software/<slug>.yaml`, where the file name is the subdomain:
