@@ -1,6 +1,7 @@
 ---
 id: nginx2root
 nickname: NGINX2Root
+aliases: [NGINX2Shell]
 title: Five memory-safety flaws in nginx, chainable to root with a Linux kernel bug
 software: [nginx]
 summary: >-
@@ -36,7 +37,7 @@ references:
 ## Description
 
 NGINX2Root is the name the research team Xint gave to five vulnerabilities in
-nginx that nginx fixed on 18 November 2026:
+nginx that nginx fixed on 18 November 2026 (some overviews call it NGINX2Shell):
 
 | CVE | nginx advisory title | Vulnerable |
 |---|---|---|

@@ -10,6 +10,7 @@ All content lives in this repo; a small TypeScript build script renders it to HT
 | `<slug>.2shell.fyi/` | All vulnerabilities for one software |
 | `<slug>.2shell.fyi/<id>` | Detail page (`id` = CVE ID, otherwise a slug) |
 | `<alias>.2shell.fyi/*` | 301 to the canonical slug, path and query kept |
+| `2shell.fyi/<name>`, `<slug>.2shell.fyi/<name>` | 301 to the detail page, for the nickname and every alias (e.g. `/log4shell`, `/node2shell`) |
 | `www.2shell.fyi/*` | 301 to `2shell.fyi`, path kept |
 | anything else | 404 page with links to the overview and to this repo |
 
@@ -40,6 +41,7 @@ Slugs and aliases must match `^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$`: lowercase, 
 id: CVE-2026-12345
 title: Heap overflow in the example module      # required
 nickname: Example2Shell                          # optional, the …2Shell name
+aliases: [Example2Root]                          # optional, other names in use
 software: [nginx]                                # required, slugs from data/software
 summary: One or two sentences.                   # required
 published: 2026-11-01                            # required, YYYY-MM-DD
@@ -104,6 +106,7 @@ npm install
 | `npm run lint` | ESLint and `tsc --noEmit` (run a build first, the worker imports the generated route table) |
 | `npm test` | Unit tests: validation, Markdown safety, build output, host routing, aliases, 404 |
 | `npm run test:e2e` | Builds the fixtures, starts a real `wrangler dev`, and checks routing with simulated Host headers |
+| `npm run check:kev` | Compares all entries with the CISA KEV catalog; fails if a listed CVE is not marked `exploited_in_the_wild: true` (also runs daily in GitHub Actions) |
 
 ### Local preview
 

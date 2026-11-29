@@ -42,6 +42,8 @@ export const VulnSchema = z
     updated: date,
     references: z.array(httpsUrl).min(1),
     nickname: z.string().min(1).optional(),
+    /** Other names in use, e.g. Node2Shell for HTTP2Shell. Each also works as a short URL. */
+    aliases: z.array(z.string().min(1)).optional(),
     cve: z
       .union([cveId, z.array(cveId).min(1)])
       .transform((v) => (Array.isArray(v) ? v : [v]))

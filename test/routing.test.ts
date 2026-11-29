@@ -7,6 +7,11 @@ const table: RouteTable = {
   baseDomain: "2shell.fyi",
   hosts: ["examplehttpd", "democms"],
   aliases: { exhttpd: "examplehttpd", "example-httpd": "examplehttpd" },
+  names: {
+    fixture2shell: { id: "CVE-0000-00001", hosts: ["examplehttpd", "democms"] },
+    example2shell: { id: "CVE-0000-00001", hosts: ["examplehttpd", "democms"] },
+    "fixture-older": { id: "fixture-older", hosts: ["democms"] },
+  },
 };
 const r = (u: string) => resolveRequest(new URL(u), table);
 
@@ -33,6 +38,31 @@ describe("resolveRequest (host routing)", () => {
     expect(r("https://2shell.fyi/skill/")).toEqual({ kind: "redirect", location: "https://2shell.fyi/skill" });
     expect(r("https://2shell.fyi/SKILL.md")).toEqual({ kind: "redirect", location: "https://2shell.fyi/skill" });
     expect(r("https://democms.2shell.fyi/skill")).toEqual({ kind: "asset", path: "/_hosts/democms/skill.html" });
+  });
+
+  it("redirects vulnerability names to the detail page", () => {
+    // on a host the entry belongs to: stay on that host
+    expect(r("https://democms.2shell.fyi/Example2Shell")).toEqual({
+      kind: "redirect",
+      location: "https://democms.2shell.fyi/CVE-0000-00001",
+    });
+    // on the apex or another host: go to the entry's first host
+    expect(r("https://2shell.fyi/fixture2shell/?x=1")).toEqual({
+      kind: "redirect",
+      location: "https://examplehttpd.2shell.fyi/CVE-0000-00001?x=1",
+    });
+    expect(r("https://2shell.fyi/unknown2shell")).toEqual({ kind: "notfound" });
+    // a name equal to the id: the page itself on its host, a redirect elsewhere
+    expect(r("https://democms.2shell.fyi/fixture-older")).toEqual({ kind: "asset", path: "/_hosts/democms/fixture-older.html" });
+    expect(r("https://2shell.fyi/fixture-older")).toEqual({ kind: "redirect", location: "https://democms.2shell.fyi/fixture-older" });
+    expect(r("https://democms.2shell.fyi/Fixture-Older")).toEqual({
+      kind: "redirect",
+      location: "https://democms.2shell.fyi/fixture-older",
+    });
+    expect(r("https://examplehttpd.2shell.fyi/Fixture-Older")).toEqual({
+      kind: "redirect",
+      location: "https://democms.2shell.fyi/fixture-older",
+    });
   });
 
   it("redirects www to the apex, keeping the path", () => {
@@ -85,7 +115,6 @@ describe("resolveRequest (host routing)", () => {
     "https://democms.2shell.fyi/CVE-0000-00001.html",
     "https://democms.2shell.fyi/a/b",
     "https://democms.2shell.fyi/..%2f_apex",
-    "https://democms.2shell.fyi/Fixture-Older",
   ])("returns notfound for %s", (u) => {
     expect(r(u)).toEqual({ kind: "notfound" });
   });

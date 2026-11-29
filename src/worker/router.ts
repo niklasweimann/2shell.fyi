@@ -12,6 +12,8 @@ export interface RouteTable {
   hosts: string[];
   /** alias -> canonical slug */
   aliases: Record<string, string>;
+  /** vulnerability name in lowercase (e.g. node2shell) -> entry id and the hosts it appears on */
+  names: Record<string, { id: string; hosts: string[] }>;
 }
 
 export type Resolution =
@@ -53,6 +55,16 @@ export function resolveRequest(url: URL, table: RouteTable): Resolution {
   const prefix = site.kind === "apex" ? "/_apex" : `/_hosts/${site.slug}`;
   const path = url.pathname;
   if (path === "/") return { kind: "asset", path: `${prefix}/index.html` };
+  // Short URLs by vulnerability name: /node2shell -> the entry's detail page.
+  const nameMatch = /^\/([^/]+)\/?$/.exec(path);
+  const named = nameMatch && Object.hasOwn(table.names, nameMatch[1]!.toLowerCase()) ? table.names[nameMatch[1]!.toLowerCase()] : undefined;
+  // The name can equal the id (e.g. /php2shell): on its own host that is the page itself.
+  const isOwnPage = named && site.kind === "host" && named.hosts.includes(site.slug) && named.id === nameMatch![1] && !path.endsWith("/");
+  if (named && !isOwnPage) {
+    const host = site.kind === "host" && named.hosts.includes(site.slug) ? site.slug : named.hosts[0]!;
+    return { kind: "redirect", location: `${originFor(url, `${host}.${base}`)}/${named.id}${url.search}` };
+  }
+
   if (site.kind === "apex") {
     if (path === "/skill") return { kind: "asset", path: "/_apex/skill.md" };
     if (path === "/skill/" || path === "/skill.md" || path === "/SKILL.md") {

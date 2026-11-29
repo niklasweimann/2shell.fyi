@@ -262,3 +262,7 @@ h2.vhead { font-size: 1.2rem; }
 .sev-unknown .nick { color: var(--fg); }
 .meta-cvss { grid-column: span 2; }
 @media (max-width: 40rem) { .meta-cvss { grid-column: auto; } }
+
+/* other names of an entry */
+.aka { margin: 0.35rem 0 0; font: 0.78rem var(--mono); color: var(--dim); }
+.aka b { color: var(--fg-2); font-weight: 600; }

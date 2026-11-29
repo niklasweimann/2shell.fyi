@@ -7,6 +7,7 @@ summary: >-
   A REST API batch-route confusion combined with an SQL injection in WP_Query
   allows remote code execution in WordPress 6.9 and 7.0. Fixed in WordPress
   7.0.2, 6.9.5 and 6.8.6 on 17 July 2026; WordPress.org forced automatic updates.
+  Actively exploited; listed in the CISA KEV catalog since 21 July 2026.
 published: 2026-07-17
 updated: 2026-11-29
 cve: [CVE-2026-63030, CVE-2026-60137]
@@ -19,7 +20,7 @@ fixed_versions:
   - 7.0.2
   - 6.9.5
   - 6.8.6
-exploited_in_the_wild: unknown
+exploited_in_the_wild: true
 mitigation: >-
   Make sure WordPress is on 7.0.2, 6.9.5, 6.8.6 or any later release. Check that
   the forced automatic update actually ran, especially where auto-updates are
@@ -28,6 +29,7 @@ references:
   - https://wordpress.org/news/2026/07/wordpress-7-0-2-release/
   - https://github.com/WordPress/wordpress-develop/security/advisories/GHSA-ff9f-jf42-662q
   - https://github.com/WordPress/wordpress-develop/security/advisories/GHSA-fpp7-x2x2-2mjf
+  - https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-63030
   - https://www.heise.de/news/wp2shell-Kritische-WordPress-Luecke-erlaubt-Codeeinschleusung-ueber-API-11369660.html
 ---
 
@@ -50,8 +52,8 @@ WordPress.org did not publish CVSS scores. heise reported CVSS 9.1 for
 CVE-2026-60137 and 7.5 for CVE-2026-63030, which does not match the severity
 labels of the GitHub advisories.
 
-No primary source reports exploitation in the wild, and neither CVE is listed in
-the CISA Known Exploited Vulnerabilities catalog as of 29 November 2026.
+Both CVEs are actively exploited: CISA added them to the Known Exploited
+Vulnerabilities catalog on 21 July 2026, four days after the fix.
 
 ## Detection
 
@@ -59,6 +61,9 @@ the CISA Known Exploited Vulnerabilities catalog as of 29 November 2026.
   `wp core version` (WP-CLI).
 - Sites where automatic background updates are disabled, or where WordPress
   cannot write its own files, did not receive the forced update.
+- Sites that ran 6.9.0 – 6.9.4 or 7.0.0 – 7.0.1 after mid-July 2026 should be
+  checked for compromise: unknown administrator accounts, new or modified PHP
+  files in `wp-content`, and unexpected plugins.
 
 ## Mitigation
 

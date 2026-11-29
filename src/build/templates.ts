@@ -126,6 +126,10 @@ function softwareChips(ctx: SiteContext, v: Vuln): SafeHtml {
   return html`${v.software.map((s) => html`<a class="chip" href="${hostUrl(ctx, s)}">${ctx.software.get(s)?.name ?? s}</a>`)}`;
 }
 
+function aka(v: Vuln): SafeHtml | "" {
+  return v.aliases?.length ? html`<p class="aka">also known as ${v.aliases.map((a, i) => html`${i ? ", " : ""}<b>${a}</b>`)}</p>` : "";
+}
+
 function heading(v: Vuln, href: string, level: "h2" | "h3"): SafeHtml {
   const inner = html`<a href="${href}">${v.nickname ? html`<span class="nick">${v.nickname}</span>` : ""}<span class="vtitle">${v.title}</span></a>`;
   return level === "h2" ? html`<h2 class="vhead">${inner}</h2>` : html`<h3 class="vhead">${inner}</h3>`;
@@ -164,6 +168,7 @@ ${
 <time class="entry-date" datetime="${v.published}">${formatDate(v.published)}</time>
 <div class="entry-body">
 ${heading(v, hostUrl(ctx, v.software[0]!, `/${v.id}`), "h3")}
+${aka(v)}
 ${tags(v)}
 <p class="entry-summary">${v.summary}</p>
 <p class="chips">${softwareChips(ctx, v)}</p>
@@ -212,6 +217,7 @@ ${
     ? html`<div class="advisories">${vulns.map(
         (v) => html`<article class="advisory ${sevClass(v)}">
 ${heading(v, `/${v.id}`, "h2")}
+${aka(v)}
 ${tags(v)}
 ${keyFacts(v)}
 <p class="advisory-summary">${v.summary}</p>
@@ -238,6 +244,7 @@ export function renderVulnDetail(ctx: SiteContext, v: Vuln, onSlug: string): str
 <header class="hero hero-detail">
 <p class="kicker"><a href="${apexUrl(ctx)}">${ctx.baseDomain}</a> <span class="sep">/</span> <a href="/">${sw.slug}</a> <span class="sep">/</span> ${v.id}</p>
 <h1>${v.nickname ? html`<span class="nick">${v.nickname}</span>` : ""}<span class="vtitle">${v.title}</span></h1>
+${aka(v)}
 ${tags(v, { cves: false })}
 <p class="lead">${v.summary}</p>
 </header>

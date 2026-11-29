@@ -24,6 +24,7 @@ function entry(ctx: SiteContext, v: Vuln): string {
     `### ${v.nickname ? `${oneLine(v.nickname)}: ` : ""}${oneLine(v.title)}`,
     "",
     `- ID: \`${v.id}\`${v.cve?.length ? ` · CVE: ${v.cve.join(", ")}` : ""}`,
+    ...(v.aliases?.length ? [`- Also known as: ${v.aliases.join(", ")}`] : []),
     `- Software: ${names}`,
     `- Severity: ${v.severity ?? "not rated"}${v.cvss ? ` · CVSS ${v.cvss.score.toFixed(1)} \`${v.cvss.vector}\`` : ""}`,
     `- Exploited in the wild: ${exploited(v)}`,

@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, rmSync, writeFileSync, readdirSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { loadDataset } from "../lib/load.ts";
+import { loadDataset, nameSlug, vulnNames } from "../lib/load.ts";
 import type { RouteTable } from "../worker/router.ts";
 import { renderApexIndex, renderNotFound, renderSoftwareIndex, renderVulnDetail, type SiteContext } from "./templates.ts";
 import { SITE } from "../../site.config.ts";
@@ -91,6 +91,15 @@ export function buildSite(opts: BuildOptions): BuildResult {
     hosts: [...data.software.keys()].sort(),
     aliases: Object.fromEntries(
       [...data.software.values()].flatMap((s) => s.aliases.map((a) => [a, s.slug] as const)).sort(),
+    ),
+    names: Object.fromEntries(
+      data.vulns
+        .flatMap((v) =>
+          vulnNames(v)
+            .map(nameSlug)
+            .map((n) => [n, { id: v.id, hosts: v.software }] as const),
+        )
+        .sort((a, b) => a[0].localeCompare(b[0])),
     ),
   };
   write(opts.routesFile, JSON.stringify(routes, null, 2) + "\n");

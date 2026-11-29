@@ -1,0 +1,23 @@
+name: KEV check
+
+# Daily: fail (and notify) when a CVE of an entry is added to the CISA KEV
+# catalog but the entry does not say exploited_in_the_wild: true.
+on:
+  schedule:
+    - cron: "17 6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  kev:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check:kev

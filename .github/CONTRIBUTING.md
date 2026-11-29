@@ -10,6 +10,9 @@ these rules are strict. Please read them before opening a pull request.
   Java4Shell) are decided case by case; mention it in the pull request.
 - The name must be in actual use by the researchers, the vendor or established
   press. Do not coin names.
+- If the same vulnerability goes by several names, use the best-known one as
+  `nickname` and list the others in `aliases`. Every name also works as a short
+  URL, for example `2shell.fyi/node2shell`.
 - Vulnerabilities with only a CVE and no such name, or named ones outside the
   pattern (for example SSHole), are out of scope for now. Open an issue if you
   think the scope should change.

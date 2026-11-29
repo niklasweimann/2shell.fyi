@@ -6,7 +6,8 @@ software: [php]
 summary: >-
   Two critical memory-safety flaws in the PHP runtime itself (not in a particular
   application) can allow remote code execution. Fixed in PHP 8.2.35, 8.3.36,
-  8.4.27 and 8.5.12, released on 21 October 2026.
+  8.4.27 and 8.5.12, released on 21 October 2026. Actively exploited; listed in
+  the CISA KEV catalog since 26 October 2026.
 published: 2026-10-21
 updated: 2026-11-29
 cve: [CVE-2026-109618, CVE-2026-109619]
@@ -25,7 +26,7 @@ fixed_versions:
   - 8.4.27
   - 8.5.12
   - 8.6.0 (and 8.6.0 RC4)
-exploited_in_the_wild: unknown
+exploited_in_the_wild: true
 mitigation: >-
   Update PHP to 8.2.35, 8.3.36, 8.4.27, 8.5.12 or newer and restart every PHP
   worker. Updating your applications is not enough. Also check appliances,
@@ -36,6 +37,8 @@ references:
   - https://www.php.net/archive/2026.php#2026-10-21-5
   - https://www.bsi.bund.de/dok/PHP2Shell
   - https://github.com/NCSC-NL/php2shell
+  - https://www.cisa.gov/known-exploited-vulnerabilities-catalog?field_cve=CVE-2026-109618
+  - https://unit42.paloaltonetworks.com/cve-2026-109618-cve-2026-109619/
 ---
 
 ## Description
@@ -58,9 +61,14 @@ PHP 8.1 and older no longer receive updates from the PHP project. The project
 published source-only backports for 7.4, 8.0 and 8.1 in the php-src repository,
 but no releases.
 
-As of 29 November 2026 neither CVE is listed in the CISA Known Exploited
-Vulnerabilities catalog. The BSI reported attack attempts in the tens of
-millions, but no large-scale successful exploitation in Germany.
+Both CVEs are actively exploited. CISA added them to the Known Exploited
+Vulnerabilities catalog on 26 October 2026 and requires forensic triage for
+affected systems. According to
+[Unit 42](https://unit42.paloaltonetworks.com/cve-2026-109618-cve-2026-109619/),
+attackers exploit PHP2Shell against internet-exposed PAN-OS management
+interfaces and chain it with a Linux kernel flaw to gain root. The BSI reported
+attack attempts in the tens of millions, but no large-scale successful
+exploitation in Germany as of its publication.
 
 ## Detection
 
@@ -70,6 +78,8 @@ millions, but no large-scale successful exploitation in Germany.
   security advisory.
 - Use the [NCSC-NL product list](https://github.com/NCSC-NL/php2shell) to find
   products and appliances that ship PHP.
+- Because the flaws are exploited, check systems that ran an affected version
+  for signs of compromise, not only for the missing update.
 - On exposed PHP servers, watch for shells, child processes or download tools
   started by the web server, and for new or modified PHP files and executables
   that could be web shells (BSI recommendation).

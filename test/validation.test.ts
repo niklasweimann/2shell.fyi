@@ -124,6 +124,19 @@ describe("validation", () => {
     );
   });
 
+  it("requires vulnerability names to be unique and usable as short URLs", () => {
+    const two = (a: string, b: string) => ({
+      "software/thing.yaml": SW,
+      "vulns/fixture-a.md": vuln({ nickname: a }),
+      "vulns/fixture-b.md": vuln({ id: "fixture-b", nickname: b }),
+    });
+    expect(problems(two("Same2Shell", "same2shell")).join()).toMatch(/already used/);
+    expect(problems(two("fixture-b", "Other2Shell")).join()).toMatch(/collides with the id/);
+    expect(problems({ "software/thing.yaml": SW, "vulns/fixture-a.md": vuln({ aliases: "[Skill]" }) }).join()).toMatch(/reserved/);
+    expect(problems({ "software/thing.yaml": SW, "vulns/fixture-a.md": vuln({ aliases: "['Two Words']" }) }).join()).toMatch(/short URL/);
+    expect(problems({ "software/thing.yaml": SW, "vulns/fixture-a.md": vuln({ nickname: "Fixture-A" }) })).toEqual([]);
+  });
+
   it("requires the id to match the file name", () => {
     expect(problems({ "software/thing.yaml": SW, "vulns/fixture-b.md": vuln() }).join()).toMatch(/does not match/);
   });
@@ -216,6 +229,10 @@ describe("build output", () => {
       baseDomain: "2shell.fyi",
       hosts: ["democms", "examplehttpd"],
       aliases: { "example-httpd": "examplehttpd", exhttpd: "examplehttpd" },
+      names: {
+        example2shell: { id: "CVE-0000-00001", hosts: ["examplehttpd", "democms"] },
+        fixture2shell: { id: "CVE-0000-00001", hosts: ["examplehttpd", "democms"] },
+      },
     });
   });
 

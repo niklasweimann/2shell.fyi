@@ -123,6 +123,16 @@ export function loadDataset(dataDir: string): Dataset {
   return { software, vulns };
 }
 
+/** Nickname and other names of an entry. */
+export function vulnNames(v: Vuln): string[] {
+  return [...(v.nickname ? [v.nickname] : []), ...(v.aliases ?? [])];
+}
+
+/** The short-URL form of a vulnerability name: Node2Shell -> node2shell. */
+export function nameSlug(name: string): string {
+  return name.toLowerCase();
+}
+
 /** Checks that span files: uniqueness of host labels and software references. */
 export function crossCheck(software: Map<string, Software>, vulns: Vuln[]): string[] {
   const problems: string[] = [];
@@ -136,6 +146,28 @@ export function crossCheck(software: Map<string, Software>, vulns: Vuln[]): stri
       if (RESERVED_LABELS.has(alias)) problems.push(`${where}: alias "${alias}" is reserved`);
       else if (owner.has(alias)) problems.push(`${where}: alias "${alias}" is already used by ${owner.get(alias)}`);
       else owner.set(alias, `an alias of "${sw.slug}"`);
+    }
+  }
+
+  // Vulnerability names (nickname + aliases) double as short URLs: /<name in lowercase>.
+  const idsLower = new Set(vulns.map((v) => v.id.toLowerCase()));
+  const nameOwner = new Map<string, string>();
+  for (const v of vulns) {
+    for (const name of vulnNames(v)) {
+      const where = `vulns/${v.id}.md`;
+      const slug = nameSlug(name);
+      if (slug === v.id.toLowerCase()) continue;
+      if (!SLUG_RE.test(slug) || slug.startsWith("cve-")) {
+        problems.push(`${where}: name "${name}" cannot be used as a short URL (letters, digits and hyphens only)`);
+      } else if (slug === "skill") {
+        problems.push(`${where}: name "${name}" is reserved`);
+      } else if (idsLower.has(slug)) {
+        problems.push(`${where}: name "${name}" collides with the id of another entry`);
+      } else if (nameOwner.has(slug) && nameOwner.get(slug) !== v.id) {
+        problems.push(`${where}: name "${name}" is already used by vulns/${nameOwner.get(slug)}.md`);
+      } else {
+        nameOwner.set(slug, v.id);
+      }
     }
   }
 
