@@ -8,6 +8,10 @@ export interface SiteContext {
   name: string;
   tagline: string;
   repoUrl: string;
+  /** Impressum on the operator's personal site; linked from every page footer. */
+  imprintUrl: string;
+  /** Privacy policy (English version) on the operator's personal site; linked from every page footer. */
+  privacyUrl: string;
   /** "https" in production, "http" for the local preview build. */
   scheme: "https" | "http";
   /** Port for the local preview build; unset in production. */
@@ -76,7 +80,8 @@ ${opts.main}
 <p>No warranty. Always check the vendor advisory linked on each entry.${
     opts.updated ? html` Data as of <time datetime="${opts.updated}">${formatDate(opts.updated)}</time>.` : ""
   }</p>
-<p><a href="${ctx.repoUrl}">Source and contributions on GitHub</a> <span class="sep">/</span> No tracking, no cookies, no third-party anything.</p>
+<p><a href="${ctx.repoUrl}">Source and contributions on GitHub</a> <span class="sep">/</span> No tracking, no cookies of its own, no third-party content. Delivered via Cloudflare.</p>
+<p><a href="${ctx.imprintUrl}" lang="de">Impressum</a> <span class="sep">/</span> <a href="${ctx.privacyUrl}">Privacy policy</a></p>
 </div></footer>
 </body>
 </html>
