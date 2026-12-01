@@ -19,7 +19,7 @@ export interface BuildOptions {
   outDir: string;
   /** Where the route table for the worker is written. */
   routesFile: string;
-  site?: Pick<SiteContext, "baseDomain" | "name" | "tagline" | "repoUrl">;
+  site?: Pick<SiteContext, "baseDomain" | "name" | "tagline" | "repoUrl" | "imprintUrl" | "privacyUrl">;
   /** Local preview: serve on http://localhost:<port> and http://<slug>.localhost:<port>. */
   dev?: { port: string };
 }
