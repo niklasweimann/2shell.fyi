@@ -237,6 +237,27 @@ describe("handle (worker against the built fixtures)", () => {
     expect(await robots.text()).toContain("Sitemap: https://democms.2shell.fyi/sitemap.xml");
   });
 
+  it("embeds structured data that cannot break out of its script element", async () => {
+    const ld = (body: string) => {
+      const m = /<script type="application\/ld\+json">(.*?)<\/script>/s.exec(body);
+      expect(m).not.toBeNull();
+      return JSON.parse(m![1]!) as { "@type": string; [k: string]: unknown }[];
+    };
+    const detail = ld(await (await get("https://democms.2shell.fyi/CVE-0000-00001")).text());
+    expect(detail.map((d) => d["@type"])).toEqual(["BreadcrumbList", "TechArticle"]);
+    const article = detail[1]!;
+    expect(article.datePublished).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(article.url).toBe("https://examplehttpd.2shell.fyi/CVE-0000-00001");
+    const crumbs = (detail[0]!.itemListElement as { position: number; item: string }[]).map((c) => c.item);
+    expect(crumbs[0]).toBe("https://2shell.fyi/");
+    expect(crumbs[1]).toBe("https://democms.2shell.fyi/");
+
+    expect(ld(await (await get("https://2shell.fyi/")).text()).map((d) => d["@type"])).toEqual(["WebSite"]);
+    expect(ld(await (await get("https://democms.2shell.fyi/")).text()).map((d) => d["@type"])).toEqual(["WebSite", "BreadcrumbList"]);
+    const notFound = await (await get("https://2shell.fyi/nope")).text();
+    expect(notFound).not.toContain("ld+json");
+  });
+
   it("rejects non-GET methods", async () => {
     const res = await get("https://2shell.fyi/", { method: "POST" });
     expect(res.status).toBe(405);

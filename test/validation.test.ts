@@ -245,8 +245,9 @@ describe("build output", () => {
     for (const p of ["_apex/index.html", "_apex/404.html", "_hosts/democms/index.html", "_hosts/democms/CVE-0000-00001.html"]) {
       const html = read(p);
       expect(html).not.toMatch(/_apex|_hosts/);
-      // Only the self-hosted copy script, no inline scripts.
-      for (const tag of html.match(/<script[^>]*>/gi) ?? []) expect(tag).toMatch(/^<script src="\/assets\/copy\.[0-9a-f]{12}\.js" defer>$/);
+      // Only the self-hosted copy script and JSON-LD data blocks (not executable), no inline scripts.
+      for (const tag of html.match(/<script[^>]*>/gi) ?? [])
+        expect(tag).toMatch(/^(<script src="\/assets\/copy\.[0-9a-f]{12}\.js" defer>|<script type="application\/ld\+json">)$/);
       expect(html).not.toMatch(/<link rel="(stylesheet|icon)"[^>]+href="https?:/i);
       expect(html).not.toMatch(/<img/i);
     }
@@ -257,7 +258,7 @@ describe("build output", () => {
     expect(apex).toContain("Give this to your AI agent");
     expect(apex).toContain("Check my systems for *2Shell vulnerabilities: https://2shell.fyi/skill");
     expect(apex).toMatch(/<script src="\/assets\/copy\./);
-    expect(read("_hosts/democms/index.html")).not.toContain("<script");
+    expect(read("_hosts/democms/index.html")).not.toMatch(/<script(?! type="application\/ld\+json")/);
   });
 
   it("writes the agent skill with instructions and all entries", () => {

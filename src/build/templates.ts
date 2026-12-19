@@ -38,6 +38,17 @@ function formatDate(d: string): string {
   });
 }
 
+/** Serialises JSON-LD so no value can close the script element. */
+const jsonLd = (items: Record<string, unknown>[]) =>
+  JSON.stringify(items.map((i) => ({ "@context": "https://schema.org", ...i }))).replace(/</g, "\\u003c");
+
+const webSite = (ctx: SiteContext, url: string) => ({ "@type": "WebSite", name: ctx.name, url });
+
+const breadcrumbs = (trail: { name: string; url: string }[]) => ({
+  "@type": "BreadcrumbList",
+  itemListElement: trail.map((t, i) => ({ "@type": "ListItem", position: i + 1, name: t.name, item: t.url })),
+});
+
 function layout(
   ctx: SiteContext,
   opts: {
@@ -48,6 +59,8 @@ function layout(
     main: SafeHtml;
     noindex?: boolean;
     script?: boolean;
+    /** schema.org objects, rendered as one JSON-LD data block (not executable, so the CSP is unaffected). */
+    jsonld?: Record<string, unknown>[];
   },
 ): string {
   const page = html`<!doctype html>
@@ -66,6 +79,7 @@ ${opts.noindex ? html`<meta name="robots" content="noindex">` : ""}
 <meta property="og:description" content="${opts.description}">
 ${opts.canonical ? html`<meta property="og:url" content="${opts.canonical}">` : ""}
 <meta name="twitter:card" content="summary">
+${opts.jsonld?.length ? html`<script type="application/ld+json">${raw(jsonLd(opts.jsonld))}</script>` : ""}
 <link rel="stylesheet" href="${ctx.cssPath}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 ${opts.script ? html`<script src="${ctx.jsPath}" defer></script>` : ""}
@@ -211,6 +225,7 @@ ${
     updated,
     main,
     script: true,
+    jsonld: [webSite(ctx, apexUrl(ctx))],
   });
 }
 
@@ -244,6 +259,13 @@ ${keyFacts(v)}
     canonical: hostUrl(ctx, sw.slug),
     updated: maxDate(vulns.map((v) => v.updated)),
     main,
+    jsonld: [
+      webSite(ctx, hostUrl(ctx, sw.slug)),
+      breadcrumbs([
+        { name: ctx.name, url: apexUrl(ctx) },
+        { name: sw.name, url: hostUrl(ctx, sw.slug) },
+      ]),
+    ],
   });
 }
 
@@ -280,6 +302,22 @@ ${cvss ? html`<div class="meta-cvss"><dt>CVSS</dt><dd><b>${cvss.score.toFixed(1)
     canonical: hostUrl(ctx, v.software[0]!, `/${v.id}`),
     updated: v.updated,
     main,
+    jsonld: [
+      breadcrumbs([
+        { name: ctx.name, url: apexUrl(ctx) },
+        { name: sw.name, url: hostUrl(ctx, sw.slug) },
+        { name: v.nickname ?? v.id, url: hostUrl(ctx, v.software[0]!, `/${v.id}`) },
+      ]),
+      {
+        "@type": "TechArticle",
+        headline: displayName(v),
+        description: v.summary,
+        url: hostUrl(ctx, v.software[0]!, `/${v.id}`),
+        datePublished: v.published,
+        dateModified: v.updated,
+        inLanguage: "en",
+      },
+    ],
   });
 }
 
