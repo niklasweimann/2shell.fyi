@@ -52,6 +52,9 @@ export function resolveRequest(url: URL, table: RouteTable): Resolution {
     return { kind: "notfound" };
   }
 
+  // Browsers and crawlers ask for /favicon.ico on every host.
+  if (url.pathname === "/favicon.ico") return { kind: "asset", path: "/assets/favicon.ico" };
+
   const prefix = site.kind === "apex" ? "/_apex" : `/_hosts/${site.slug}`;
   const path = url.pathname;
   if (path === "/") return { kind: "asset", path: `${prefix}/index.html` };

@@ -40,6 +40,12 @@ describe("resolveRequest (host routing)", () => {
     expect(r("https://democms.2shell.fyi/skill")).toEqual({ kind: "asset", path: "/_hosts/democms/skill.html" });
   });
 
+  it("serves /favicon.ico on every host", () => {
+    for (const u of ["https://2shell.fyi/favicon.ico", "https://democms.2shell.fyi/favicon.ico"]) {
+      expect(r(u)).toEqual({ kind: "asset", path: "/assets/favicon.ico" });
+    }
+  });
+
   it("serves sitemap.xml and robots.txt per host", () => {
     expect(r("https://2shell.fyi/sitemap.xml")).toEqual({ kind: "asset", path: "/_apex/sitemap.xml" });
     expect(r("https://2shell.fyi/robots.txt")).toEqual({ kind: "asset", path: "/_apex/robots.txt" });
@@ -256,6 +262,15 @@ describe("handle (worker against the built fixtures)", () => {
     expect(ld(await (await get("https://democms.2shell.fyi/")).text()).map((d) => d["@type"])).toEqual(["WebSite", "BreadcrumbList"]);
     const notFound = await (await get("https://2shell.fyi/nope")).text();
     expect(notFound).not.toContain("ld+json");
+  });
+
+  it("serves the favicon files on every host", async () => {
+    for (const u of ["https://democms.2shell.fyi/favicon.ico", "https://2shell.fyi/favicon.ico"]) {
+      const res = await get(u);
+      expect(res.status).toBe(200);
+      expect((await res.arrayBuffer()).byteLength).toBeGreaterThan(100);
+      expect(res.headers.get("X-Content-Type-Options")).toBe("nosniff");
+    }
   });
 
   it("rejects non-GET methods", async () => {

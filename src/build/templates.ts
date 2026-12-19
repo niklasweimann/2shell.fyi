@@ -81,7 +81,9 @@ ${opts.canonical ? html`<meta property="og:url" content="${opts.canonical}">` : 
 <meta name="twitter:card" content="summary">
 ${opts.jsonld?.length ? html`<script type="application/ld+json">${raw(jsonLd(opts.jsonld))}</script>` : ""}
 <link rel="stylesheet" href="${ctx.cssPath}">
-<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml" sizes="any">
+<link rel="icon" href="/assets/favicon-48.png" type="image/png" sizes="48x48">
 ${opts.script ? html`<script src="${ctx.jsPath}" defer></script>` : ""}
 </head>
 <body>

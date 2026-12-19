@@ -56,7 +56,7 @@ export function buildSite(opts: BuildOptions): BuildResult {
   const js = readFileSync(join(ROOT, "assets/copy.js"));
   const jsName = `copy.${createHash("sha256").update(js).digest("hex").slice(0, 12)}.js`;
   write(join(opts.outDir, "assets", jsName), js);
-  write(join(opts.outDir, "assets/favicon.svg"), readFileSync(join(ROOT, "assets/favicon.svg")));
+  for (const f of ["favicon.svg", "favicon.ico", "favicon-48.png"]) write(join(opts.outDir, "assets", f), readFileSync(join(ROOT, "assets", f)));
   // _headers only applies to responses served without the worker (here: /assets/*).
   write(
     join(opts.outDir, "_headers"),
