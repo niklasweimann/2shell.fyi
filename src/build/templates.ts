@@ -197,7 +197,7 @@ ${
         ({ s, vs }) => html`<li><a class="sw-tile${vs.some((v) => v.exploited_in_the_wild === true) ? " sw-hot" : ""}" href="${hostUrl(ctx, s.slug)}">
 <span class="sw-name">${s.name}</span>
 <span class="sw-host">${s.slug}.${ctx.baseDomain}</span>
-<span class="sw-count">${vs.length} ${vs.length === 1 ? "entry" : "entries"}</span>
+<span class="sw-meta"><span class="sw-count">${vs.length} ${vs.length === 1 ? "entry" : "entries"}</span>${vs.some((v) => v.exploited_in_the_wild === true) ? html`<span class="sw-flag">exploited</span>` : ""}</span>
 </a></li>`,
       )}</ul>`
     : html`<p class="dim">No software yet.</p>`
