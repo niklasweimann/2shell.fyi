@@ -264,6 +264,17 @@ describe("handle (worker against the built fixtures)", () => {
     expect(notFound).not.toContain("ld+json");
   });
 
+  it("invites contributions on the main page and on every advisory", async () => {
+    const apex = await (await get("https://2shell.fyi/")).text();
+    expect(apex).toContain("Help keep it complete");
+    expect(apex).toMatch(/issues\/new\?template=suggest-vulnerability\.yml/);
+    const detail = await (await get("https://democms.2shell.fyi/CVE-0000-00001")).text();
+    expect(detail).toContain("Something missing or outdated?");
+    expect(detail).toContain("template=correction.yml&amp;page=https%3A%2F%2Fdemocms.2shell.fyi%2FCVE-0000-00001");
+    expect(detail).toMatch(/\/edit\/main\/data\/vulns\/CVE-0000-00001\.md/);
+    expect((await (await get("https://nope.2shell.fyi/")).text()).includes("Something missing")).toBe(false);
+  });
+
   it("serves the favicon files on every host", async () => {
     for (const u of ["https://democms.2shell.fyi/favicon.ico", "https://2shell.fyi/favicon.ico"]) {
       const res = await get(u);

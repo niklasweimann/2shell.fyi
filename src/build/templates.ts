@@ -42,6 +42,9 @@ function formatDate(d: string): string {
 const jsonLd = (items: Record<string, unknown>[]) =>
   JSON.stringify(items.map((i) => ({ "@context": "https://schema.org", ...i }))).replace(/</g, "\\u003c");
 
+const issueUrl = (ctx: SiteContext, template: string, fields: Record<string, string> = {}) =>
+  `${ctx.repoUrl}/issues/new?${new URLSearchParams({ template, ...fields }).toString()}`;
+
 const webSite = (ctx: SiteContext, url: string) => ({ "@type": "WebSite", name: ctx.name, url });
 
 const breadcrumbs = (trail: { name: string; url: string }[]) => ({
@@ -218,6 +221,15 @@ ${
       )}</ul>`
     : html`<p class="dim">No software yet.</p>`
 }
+</section>
+<section class="help" aria-labelledby="help-heading">
+<h2 id="help-heading" class="section-title">Help keep it complete</h2>
+<p>2shell.fyi is open source and only as good as its sources. Know a named *2Shell vulnerability that is missing, or new details about one that is listed (fixed versions, exploitation, better sources)? Open an issue or send a pull request on GitHub. Every entry needs a primary source: a vendor advisory, a CVE record or CISA KEV.</p>
+<p class="actions">
+<a class="btn" href="${issueUrl(ctx, "suggest-vulnerability.yml")}" rel="noopener noreferrer">Suggest a vulnerability</a>
+<a class="btn btn-ghost" href="${issueUrl(ctx, "correction.yml")}" rel="noopener noreferrer">Report a correction</a>
+<a class="btn btn-ghost" href="${ctx.repoUrl}/blob/main/.github/CONTRIBUTING.md" rel="noopener noreferrer">Contribution guide</a>
+</p>
 </section>`;
 
   return layout(ctx, {
@@ -296,6 +308,14 @@ ${cvss ? html`<div class="meta-cvss"><dt>CVSS</dt><dd><b>${cvss.score.toFixed(1)
 <h2>References</h2>
 <ol class="refs">${v.references.map((r) => html`<li><a href="${r}" rel="noopener noreferrer">${r}</a></li>`)}</ol>
 </section>
+<aside class="help help-inline" aria-label="Improve this entry">
+<h2>Something missing or outdated?</h2>
+<p>New details, a fixed version or a better source? Tell us, or change the entry yourself and open a pull request.</p>
+<p class="actions">
+<a class="btn btn-ghost" href="${issueUrl(ctx, "correction.yml", { page: hostUrl(ctx, onSlug, `/${v.id}`) })}" rel="noopener noreferrer">Report a correction</a>
+<a class="btn btn-ghost" href="${ctx.repoUrl}/edit/main/data/vulns/${v.id}.md" rel="noopener noreferrer">Edit this entry on GitHub</a>
+</p>
+</aside>
 </article>`;
 
   return layout(ctx, {

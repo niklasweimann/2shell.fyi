@@ -278,7 +278,8 @@ describe("build output", () => {
     expect(dev.routes.baseDomain).toBe("localhost");
     const apex = readFileSync(join(dir, "dist/_apex/index.html"), "utf8");
     expect(apex).toContain('href="http://examplehttpd.localhost:8787/CVE-0000-00001"');
-    expect(apex).not.toContain("2shell.fyi/");
+    // the GitHub repository URL contains the project name; every other 2shell.fyi URL must be local
+    expect(apex.replaceAll("github.com/niklasweimann/2shell.fyi", "")).not.toContain("2shell.fyi/");
     expect(readFileSync(join(dir, "dist/_headers"), "utf8")).toContain("no-store");
     // the production build never points at localhost
     expect(read("_apex/index.html")).not.toContain("localhost");
