@@ -40,6 +40,13 @@ describe("resolveRequest (host routing)", () => {
     expect(r("https://democms.2shell.fyi/skill")).toEqual({ kind: "asset", path: "/_hosts/democms/skill.html" });
   });
 
+  it("serves sitemap.xml and robots.txt per host", () => {
+    expect(r("https://2shell.fyi/sitemap.xml")).toEqual({ kind: "asset", path: "/_apex/sitemap.xml" });
+    expect(r("https://2shell.fyi/robots.txt")).toEqual({ kind: "asset", path: "/_apex/robots.txt" });
+    expect(r("https://democms.2shell.fyi/sitemap.xml")).toEqual({ kind: "asset", path: "/_hosts/democms/sitemap.xml" });
+    expect(r("https://democms.2shell.fyi/robots.txt")).toEqual({ kind: "asset", path: "/_hosts/democms/robots.txt" });
+  });
+
   it("redirects vulnerability names to the detail page", () => {
     // on a host the entry belongs to: stay on that host
     expect(r("https://democms.2shell.fyi/Example2Shell")).toEqual({
@@ -211,6 +218,23 @@ describe("handle (worker against the built fixtures)", () => {
     const alias = await handle(new Request("http://exhttpd.localhost:8787/x"), assets, local);
     expect(alias.headers.get("Location")).toBe("http://examplehttpd.localhost:8787/x");
     expect((await get("https://2shell.fyi/")).headers.get("Cache-Control")).toBe("public, max-age=300");
+  });
+
+  it("serves sitemaps and robots.txt that only list their own host", async () => {
+    const sm = await get("https://democms.2shell.fyi/sitemap.xml");
+    expect(sm.status).toBe(200);
+    expect(sm.headers.get("Content-Type")).toBe("application/xml; charset=utf-8");
+    const xml = await sm.text();
+    expect(xml).toContain("<loc>https://democms.2shell.fyi/</loc>");
+    expect(xml).toContain("<loc>https://democms.2shell.fyi/CVE-0000-00001</loc>");
+    expect(xml).not.toContain("examplehttpd.2shell.fyi");
+    const apex = await (await get("https://2shell.fyi/sitemap.xml")).text();
+    expect(apex).toContain("<loc>https://2shell.fyi/</loc>");
+    expect(apex).toContain("<loc>https://examplehttpd.2shell.fyi/CVE-0000-00001</loc>");
+    expect(apex).not.toMatch(/_apex|_hosts/);
+    const robots = await get("https://democms.2shell.fyi/robots.txt");
+    expect(robots.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
+    expect(await robots.text()).toContain("Sitemap: https://democms.2shell.fyi/sitemap.xml");
   });
 
   it("rejects non-GET methods", async () => {

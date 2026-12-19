@@ -64,6 +64,10 @@ export async function handle(request: Request, assets: AssetFetcher, table: Rout
     if (r.path.endsWith(".md")) {
       extra["Content-Type"] = "text/markdown; charset=utf-8";
       extra["Access-Control-Allow-Origin"] = "*";
+    } else if (r.path.endsWith(".xml")) {
+      extra["Content-Type"] = "application/xml; charset=utf-8";
+    } else if (r.path.endsWith(".txt")) {
+      extra["Content-Type"] = "text/plain; charset=utf-8";
     } else if (r.path.endsWith(".html")) {
       extra["Content-Type"] = "text/html; charset=utf-8";
     }

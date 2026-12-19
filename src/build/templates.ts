@@ -60,6 +60,12 @@ function layout(
 <meta name="description" content="${opts.description}">
 ${opts.canonical ? html`<link rel="canonical" href="${opts.canonical}">` : ""}
 ${opts.noindex ? html`<meta name="robots" content="noindex">` : ""}
+<meta property="og:site_name" content="${ctx.name}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="${opts.title}">
+<meta property="og:description" content="${opts.description}">
+${opts.canonical ? html`<meta property="og:url" content="${opts.canonical}">` : ""}
+<meta name="twitter:card" content="summary">
 <link rel="stylesheet" href="${ctx.cssPath}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 ${opts.script ? html`<script src="${ctx.jsPath}" defer></script>` : ""}

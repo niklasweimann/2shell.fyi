@@ -55,6 +55,7 @@ export function resolveRequest(url: URL, table: RouteTable): Resolution {
   const prefix = site.kind === "apex" ? "/_apex" : `/_hosts/${site.slug}`;
   const path = url.pathname;
   if (path === "/") return { kind: "asset", path: `${prefix}/index.html` };
+  if (path === "/sitemap.xml" || path === "/robots.txt") return { kind: "asset", path: `${prefix}${path}` };
   // Short URLs by vulnerability name: /node2shell -> the entry's detail page.
   const nameMatch = /^\/([^/]+)\/?$/.exec(path);
   const named = nameMatch && Object.hasOwn(table.names, nameMatch[1]!.toLowerCase()) ? table.names[nameMatch[1]!.toLowerCase()] : undefined;

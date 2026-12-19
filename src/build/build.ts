@@ -4,9 +4,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadDataset, nameSlug, vulnNames } from "../lib/load.ts";
 import type { RouteTable } from "../worker/router.ts";
-import { renderApexIndex, renderNotFound, renderSoftwareIndex, renderVulnDetail, type SiteContext } from "./templates.ts";
+import { apexUrl, hostUrl, renderApexIndex, renderNotFound, renderSoftwareIndex, renderVulnDetail, type SiteContext } from "./templates.ts";
 import { SITE } from "../../site.config.ts";
 import { renderSkill } from "./skill.ts";
+import { renderApexSitemap, renderHostSitemap, renderRobots } from "./sitemap.ts";
 
 export const ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 
@@ -78,11 +79,15 @@ export function buildSite(opts: BuildOptions): BuildResult {
   write(join(opts.outDir, "_apex/index.html"), renderApexIndex(ctx, data.vulns));
   write(join(opts.outDir, "_apex/404.html"), renderNotFound(ctx));
   write(join(opts.outDir, "_apex/skill.md"), renderSkill(ctx, [...data.software.values()], data.vulns));
+  write(join(opts.outDir, "_apex/sitemap.xml"), renderApexSitemap(ctx, [...data.software.values()], data.vulns));
+  write(join(opts.outDir, "_apex/robots.txt"), renderRobots(apexUrl(ctx, "/sitemap.xml")));
 
   for (const sw of data.software.values()) {
     const vs = data.vulns.filter((v) => v.software.includes(sw.slug));
     const dir = join(opts.outDir, "_hosts", sw.slug);
     write(join(dir, "index.html"), renderSoftwareIndex(ctx, sw, vs));
+    write(join(dir, "sitemap.xml"), renderHostSitemap(ctx, sw, data.vulns));
+    write(join(dir, "robots.txt"), renderRobots(hostUrl(ctx, sw.slug, "/sitemap.xml")));
     for (const v of vs) write(join(dir, `${v.id}.html`), renderVulnDetail(ctx, v, sw.slug));
   }
 
